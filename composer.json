@@ -1,0 +1,39 @@
+{
+    "name": "karelwintersky/arris.sitemapgenerator",
+    "description": "Arris Sitemap Generator - configurable XML sitemaps generator",
+    "type": "project",
+    "license": "MIT",
+    "version": "2.99.0",
+    "authors": [
+        {
+            "name": "Karel Wintersky",
+            "email": "karel@wintersky.ru"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ext-xmlwriter": "*",
+        "ext-zlib": "*",
+        "karelwintersky/arris.database": "^2.5",
+        "karelwintersky/arris.toolkit.cli-console": "^1.4",
+        "symfony/yaml": "^7.3"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "platform-check": true
+    },
+    "autoload": {
+        "psr-4": {
+            "Arris\\SitemapGenerator\\": "src/"
+        }
+    },
+    "bin": [
+        "bin/sitemapgenerator"
+    ],
+    "require-dev": {
+        "humbug/box": "^4.7"
+    }
+}

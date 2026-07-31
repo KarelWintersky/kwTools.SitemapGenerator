@@ -8,6 +8,6 @@ Vcs-Git: https://github.com/KarelWintersky/kwTools.SitemapGenerator
 
 Package: kwsitemapgenerator
 Architecture: all
-Depends: php-cli, php-common, php-fpm, php-mbstring, php-pdo, php-xml, php-zip
+Depends: php-cli (>= 8.2), php-mbstring, php-pdo, php-xml, php-readline
 Description: kwTools SitemapGenerator
  kwTools SitemapGenerator

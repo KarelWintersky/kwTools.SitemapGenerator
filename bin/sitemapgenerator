@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Arris\SitemapGenerator\Cli\Command;
+
+if (is_file(__DIR__ . '/../vendor/autoload.php')) {
+    require __DIR__ . '/../vendor/autoload.php';
+} elseif (is_file(__DIR__ . '/vendor/autoload.php')) {
+    require __DIR__ . '/vendor/autoload.php';
+} else {
+    fwrite(STDERR, "vendor/autoload.php not found. Run: composer install" . PHP_EOL);
+    exit(1);
+}
+
+exit(Command::run($argv));

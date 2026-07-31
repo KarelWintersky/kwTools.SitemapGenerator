@@ -1,13 +1,7 @@
 #!/usr/bin/make
 SHELL	 = /bin/bash
 
-DIR_SOURCES="$(PWD)/sources"
-
-FILE_SOURCE="kw_sitemapgenerator.php"
-
-DIR_PRODUCTION=$(PWD)/production
-
-FILE_PRODUCTION="$(DIR_PRODUCTION)/sitemapgenerator"
+FILE_PHAR="$(PWD)/sitemapgenerator.phar"
 
 PROJECT=kwsitemapgenerator
 VAR_ROOT=$(DESTDIR)/usr/local/bin
@@ -19,32 +13,20 @@ update:		##@build Update project from GIT
 	@echo Updating project from GIT
 	git pull
 
-build_local:	##@build Cook v2 version
-	@mkdir -p $(DIR_PRODUCTION)
-	@echo 'Generating all-in-one php-file'
-	@echo '#!/usr/bin/php' > $(FILE_PRODUCTION)
-	@cat $(DIR_SOURCES)/$(FILE_SOURCE) >> $(FILE_PRODUCTION)
+deps:		##@build Install composer dependencies
+	@composer install --no-interaction
 
-	@echo 'Encapsulating class.SitemapSystem.php'
-	@cp $(DIR_SOURCES)/class.SitemapSystem.php __tmp__.php
-	@sed -i "1s/.*/\/\*\*\//" __tmp__.php
-	@sed -i -e "/class\.SitemapSystem\.php/{r __tmp__.php"  -e 'd}' $(FILE_PRODUCTION)
+phar:		##@build Build PHAR via Docker (builder PHP 8.3, target runtime 8.2+)
+	@./build_phar.sh
 
-	@echo 'Encapsulating class.SitemapFileSaver.php'
-	@cp $(DIR_SOURCES)/class.SitemapFileSaver.php __tmp__.php
-	@sed -i "1s/.*/\/\*\*\//" __tmp__.php
-	@sed -i -e "/class\.SitemapFileSaver\.php/{r __tmp__.php"  -e 'd}' $(FILE_PRODUCTION)
+build_local:	##@build Cook v2.99 build (alias for `phar`)
+	@$(MAKE) phar
 
-	@rm -f __tmp__.php
-
-	@echo 'Ok.'
-	@echo "$(FILE_PRODUCTION) Generated"
-	@echo
-
-install: build_local	##system Install sitemap generator to /usr/local/bin, required sudo
-	install -d $(VAR_ROOT)
-	cp $(FILE_PRODUCTION) $(VAR_ROOT)/sitemapgenerator
-	chmod +x $(VAR_ROOT)/sitemapgenerator
+install:	##@system Install sitemap generator to /usr/local/bin, required sudo
+	@$(MAKE) phar
+	@install -d $(VAR_ROOT)
+	@install -m 0755 $(FILE_PHAR) $(VAR_ROOT)/sitemapgenerator
+	@echo "Installed: $(VAR_ROOT)/sitemapgenerator"
 
 build:		##@build Build project to DEB Package
 	@echo 'Building project to DEB-package'

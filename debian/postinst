@@ -11,12 +11,12 @@ case "$1" in
     configure)
         echo "------------------------------------------------------------------------------------------"
         echo "${ANSI_YELLOW}KWCSG ${ANSI_RESET} is a Karel Wintersky's Configurable Sitemap Generator \n"
-        echo "This tool uses .ini files as configuration \n"
+        echo "This tool uses YAML files as configuration \n"
         echo "See: https://github.com/KarelWintersky/kwTools.SitemapGenerator/blob/master/README.md "
         echo "  or https://github.com/KarelWintersky/kwTools.SitemapGenerator/blob/master/README-EN.md \n"
-        echo "(c) Karel Wintersky <karel.wintersky@gmail.com>, 2018-2020 \n"
+        echo "(c) Karel Wintersky <karel.wintersky@gmail.com>, 2018-2026 \n"
         echo "Use:"
-        echo "    ${ANSI_GREEN}/usr/local/bin/sitemapgenerator --config /path/to/config.ini [--verbose] ${ANSI_RESET} \n"
+        echo "    ${ANSI_GREEN}/usr/local/bin/sitemapgenerator --config /path/to/config.yaml [--verbose] [--sections sec1,sec2] ${ANSI_RESET} \n"
         echo "------------------------------------------------------------------------------------------"
     ;;
 

@@ -9,9 +9,22 @@ _todo/*
 
 # exclude build temporary files
 debian/kwsitemapgenerator/*
+debian/.debhelper/
+debian/files
+debian/*.substvars
+debian/*.debhelper.log
 
 # exclude environment-depend config
 sources/*.ini
+sources/*.yaml
+config/*
 _temp/*
 production/*.ini
 
+# composer
+/vendor/
+
+# build artifacts
+/sitemapgenerator.phar
+/production/
+/Dockerfile.builder.tmp
