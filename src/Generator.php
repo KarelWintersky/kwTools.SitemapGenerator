@@ -16,6 +16,8 @@ use Arris\SitemapGenerator\Sitemap\Provider\RootProvider;
 use Arris\SitemapGenerator\Sitemap\Provider\SqlProvider;
 use Arris\SitemapGenerator\Sitemap\SitemapFileSaver;
 use Arris\SitemapGenerator\Sitemap\SitemapIndexWriter;
+use Arris\SitemapGenerator\State\SectionState;
+use Arris\SitemapGenerator\State\StateStore;
 
 final class Generator
 {
@@ -25,11 +27,15 @@ final class Generator
      * @param Config                       $config
      * @param Messenger                    $messenger
      * @param array<int, string>|null      $sectionsFilter список имён секций для обработки (null => все)
+     * @param bool                         $force          игнорировать refresh_interval для всех выбранных секций
+     * @param array<int, string>|null      $forceSections  имена секций, которые нужно перегенерировать принудительно
      */
     public function __construct(
         private readonly Config $config,
         private readonly Messenger $messenger,
         private readonly ?array $sectionsFilter = null,
+        private readonly bool $force = false,
+        private readonly ?array $forceSections = null,
     ) {
     }
 
@@ -42,30 +48,277 @@ final class Generator
 
             $this->messenger->info("<strong>Generating sitemap</strong>");
 
-            $sections = $this->selectSections();
+            $stateStore = new StateStore($this->resolveStatePath());
+            $state = $stateStore->load();
 
-            $this->connectIfNeeded($sections);
+            $allSections = $this->getConfiguredSections();
+            $sections = $this->selectSections($allSections);
 
-            $indexOfSitemapFiles = [];
+            $forceSectionMap = array_flip($this->forceSections ?? []);
+            $now = time();
+            $dueSections = [];
 
             foreach ($sections as $section) {
-                $this->processSection($section, $indexOfSitemapFiles);
+                $sectionState = $state[$section->name] ?? null;
+                $forceThis = $this->force || isset($forceSectionMap[$section->name]);
+
+                if ($this->isSectionDue($section, $sectionState, $forceThis, $now)) {
+                    $dueSections[] = $section;
+                } else {
+                    $nextRun = $sectionState->nextRunAt ?? 'unknown';
+                    $this->messenger->info(
+                        "Section '{$section->name}' is up to date (next run at {$nextRun}), skipped."
+                    );
+                }
             }
 
-            if ($indexOfSitemapFiles === []) {
-                $this->messenger->warning('No sitemap URLs generated; sitemap index is left unchanged.');
+            $stateChanged = false;
+            $errors = [];
+
+            if ($dueSections !== []) {
+                $this->connectIfNeeded($dueSections);
+
+                foreach ($dueSections as $section) {
+                    $oldState = $state[$section->name] ?? null;
+                    $this->messenger->info("<font color='yellow'>[{$section->name}]</font>");
+
+                    try {
+                        [$files] = $this->processSection($section);
+                        $nowIso = date('c');
+                        $interval = $this->effectiveRefreshInterval($section);
+                        $nextRunAt = $interval > 0 ? date('c', time() + $interval) : null;
+
+                        $state[$section->name] = new SectionState(
+                            status: SectionState::STATUS_OK,
+                            generatedAt: $nowIso,
+                            nextRunAt: $nextRunAt,
+                            configHash: $this->computeSectionConfigHash($section),
+                            files: $files,
+                            offset: $this->effectiveOffset($section),
+                            limit: $this->effectiveLimit($section),
+                            startingSuffix: $this->effectiveStartingSuffix($section),
+                            error: null,
+                            lastErrorAt: $oldState?->lastErrorAt,
+                            lastAttemptAt: $nowIso,
+                        );
+                        $this->cleanupStaleFiles($section, $files, $oldState);
+                        $stateChanged = true;
+                    } catch (\Throwable $e) {
+                        $nowIso = date('c');
+                        $state[$section->name] = new SectionState(
+                            status: SectionState::STATUS_ERROR,
+                            generatedAt: $oldState?->generatedAt,
+                            nextRunAt: $oldState?->nextRunAt,
+                            configHash: $oldState !== null ? $oldState->configHash : '',
+                            files: $oldState !== null ? $oldState->files : [],
+                            offset: $oldState?->offset,
+                            limit: $oldState?->limit,
+                            startingSuffix: $oldState?->startingSuffix,
+                            error: $e->getMessage(),
+                            lastErrorAt: $nowIso,
+                            lastAttemptAt: $nowIso,
+                        );
+                        $stateChanged = true;
+                        $errors[] = "[{$section->name}] {$e->getMessage()}";
+                        $this->messenger->error("[{$section->name}] {$e->getMessage()}");
+                    }
+                }
+
+                $this->connector = null;
+            }
+
+            $indexOfSitemapFiles = $this->collectIndexFiles($allSections, $state);
+            $mainIndexPath = $this->resolveMainindexPath();
+            $needIndexWrite = $dueSections !== [] || !is_file($mainIndexPath);
+
+            if ($needIndexWrite) {
+                if ($indexOfSitemapFiles === []) {
+                    $this->messenger->warning('No sitemap URLs generated; sitemap index is left unchanged.');
+                } else {
+                    $this->writeSitemapIndex($indexOfSitemapFiles);
+                }
             } else {
-                $this->writeSitemapIndex($indexOfSitemapFiles);
-                $this->cleanupStaleFiles($sections, $indexOfSitemapFiles);
+                $this->messenger->info('Nothing to do: all sections are up to date.');
+            }
+
+            if ($stateChanged) {
+                $stateStore->save($state);
             }
 
             $this->messenger->info("<strong>Finished.</strong>");
             $this->messenger->info('Total spent time:  <strong>' . round(microtime(true) - $startTime, 2) . '</strong> seconds.');
             $this->messenger->info('Peak memory usage: <strong>' . (memory_get_peak_usage(true) >> 10) . '</strong> Kbytes.');
+
+            if ($errors !== []) {
+                throw new SitemapGeneratorException('Sitemap generation failed for: ' . implode('; ', $errors));
+            }
         } finally {
             $this->connector = null;
             $this->releaseLock($lock);
         }
+    }
+
+    private function resolveStatePath(): string
+    {
+        $stateFile = $this->config->global->stateFile;
+        if ($stateFile !== '') {
+            return $stateFile;
+        }
+
+        if ($this->config->configPath !== '') {
+            return $this->config->configPath . '.state.json';
+        }
+
+        return rtrim($this->config->configDir, '/\\') . '/sitemap.state.json';
+    }
+
+    private function resolveMainindexPath(): string
+    {
+        $mainindex = $this->config->global->sitemapsMainindex;
+        if (str_starts_with($mainindex, '$')) {
+            $mainindex = str_replace(
+                '$',
+                rtrim($this->config->global->sitemapsStorage, '/\\') . '/',
+                $mainindex
+            );
+        }
+
+        return $mainindex;
+    }
+
+    private function effectiveOffset(Section $section): int
+    {
+        return $section->offset ?? $this->config->global->offset;
+    }
+
+    private function effectiveLimit(Section $section): int
+    {
+        return $section->limit ?? $this->config->global->limit;
+    }
+
+    private function effectiveStartingSuffix(Section $section): int
+    {
+        return $section->startingSuffix ?? $this->config->global->startingSuffix;
+    }
+
+    private function effectiveRefreshInterval(Section $section): int
+    {
+        return $section->refreshInterval ?? $this->config->global->refreshInterval;
+    }
+
+    private function effectiveStorageDir(Section $section): string
+    {
+        return rtrim($section->sitemapsStorage ?? $this->config->global->sitemapsStorage, '/\\');
+    }
+
+    private function computeSectionConfigHash(Section $section): string
+    {
+        $global = $this->config->global;
+
+        $raw = $section->raw;
+        unset(
+            $raw['refresh_interval'],
+            $raw['sleep_between_sections'],
+            $raw['sleep_between_chunks'],
+            $raw['enabled']
+        );
+
+        $data = [
+            'name' => $section->name,
+            'source' => $section->source,
+            'raw' => $raw,
+            'radical' => $section->radical,
+            'url_location' => $section->urlLocation,
+            'url_priority' => $section->urlPriority,
+            'url_changefreq' => $section->urlChangefreq,
+            'lastmod' => $section->lastmod,
+            'storage' => $section->sitemapsStorage ?? $global->sitemapsStorage,
+            'site_href' => $section->siteHref ?? $global->sitehref,
+            'use_gzip' => $section->useGzip ?? $global->useGzip,
+            'filename_mask' => $section->filenameMask,
+            'leading_zero' => $section->leadingZero ?? $global->leadingZero,
+            'offset' => $this->effectiveOffset($section),
+            'limit' => $this->effectiveLimit($section),
+            'starting_suffix' => $this->effectiveStartingSuffix($section),
+            'limit_urls' => $global->limitUrls,
+            'limit_bytes' => $global->limitBytes,
+            'date_format' => $global->dateFormatType,
+            'separator' => $global->sitemapsFilenameSeparator,
+        ];
+
+        return hash(
+            'sha256',
+            json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+        );
+    }
+
+    private function isSectionDue(Section $section, ?SectionState $state, bool $force, int $now): bool
+    {
+        if ($force) {
+            return true;
+        }
+
+        if ($state === null || $state->status !== SectionState::STATUS_OK || $state->generatedAt === null) {
+            return true;
+        }
+
+        if ($state->configHash !== $this->computeSectionConfigHash($section)) {
+            return true;
+        }
+
+        $storageDir = $this->effectiveStorageDir($section);
+        foreach ($state->files as $file) {
+            if (!is_file($storageDir . DIRECTORY_SEPARATOR . $file)) {
+                return true;
+            }
+        }
+
+        $interval = $this->effectiveRefreshInterval($section);
+        if ($interval <= 0) {
+            return true;
+        }
+
+        $generatedAt = $state->generatedAtTimestamp();
+        if ($generatedAt === null) {
+            return true;
+        }
+
+        return $now >= $generatedAt + $interval;
+    }
+
+    /**
+     * @param array<int, Section>           $sections
+     * @param array<string, SectionState>   $state
+     * @return array<int, string>
+     */
+    private function collectIndexFiles(array $sections, array $state): array
+    {
+        $files = [];
+        $seen = [];
+
+        foreach ($sections as $section) {
+            if (!$section->enabled) {
+                continue;
+            }
+            $sectionState = $state[$section->name] ?? null;
+            if ($sectionState === null) {
+                continue;
+            }
+
+            $storageDir = $this->effectiveStorageDir($section);
+            foreach ($sectionState->files as $file) {
+                if (isset($seen[$file])) {
+                    continue;
+                }
+                if (!is_file($storageDir . DIRECTORY_SEPARATOR . $file)) {
+                    continue;
+                }
+                $seen[$file] = true;
+                $files[] = $file;
+            }
+        }
+
+        return $files;
     }
 
     /**
@@ -105,38 +358,38 @@ final class Generator
     }
 
     /**
-     * Удаляет устаревшие файлы sitemap обработанных секций, которых нет в новом индексе.
-     *
-     * @param array<int, Section> $sections
-     * @param array<int, string>  $generatedFiles
+     * @param array<int, string> $newFiles
      */
-    private function cleanupStaleFiles(array $sections, array $generatedFiles): void
+    private function cleanupStaleFiles(Section $section, array $newFiles, ?SectionState $oldState): void
     {
         $global = $this->config->global;
-        $generatedFiles = array_flip($generatedFiles);
+        $storageDir = $this->effectiveStorageDir($section);
+        $newSet = array_flip($newFiles);
 
-        foreach ($sections as $section) {
-            $storageDir = rtrim($section->sitemapsStorage ?? $global->sitemapsStorage, '/\\');
-            $pattern = '/^' . preg_quote($section->radical . $global->sitemapsFilenameSeparator, '/')
-                . '\d+\.xml(?:\.gz)?$/';
+        $candidates = $oldState !== null ? $oldState->files : [];
+        if ($oldState === null) {
+            $mask = $section->filenameMask
+                ?? ($section->radical . $global->sitemapsFilenameSeparator . '%s');
+            $pattern = '/^' . str_replace('%s', '\d+', preg_quote($mask, '/')) . '\.xml(?:\.gz)?$/';
 
             $entries = @scandir($storageDir);
-            if ($entries === false) {
+            if ($entries !== false) {
+                foreach ($entries as $entry) {
+                    if (preg_match($pattern, $entry)) {
+                        $candidates[] = $entry;
+                    }
+                }
+            }
+        }
+
+        foreach (array_unique($candidates) as $file) {
+            if (isset($newSet[$file])) {
                 continue;
             }
-
-            foreach ($entries as $entry) {
-                if (!preg_match($pattern, $entry)) {
-                    continue;
-                }
-                if (isset($generatedFiles[$entry])) {
-                    continue;
-                }
-                $path = $storageDir . DIRECTORY_SEPARATOR . $entry;
-                if (is_file($path)) {
-                    @unlink($path);
-                    $this->messenger->info("Removed stale sitemap file: {$entry}");
-                }
+            $path = $storageDir . DIRECTORY_SEPARATOR . $file;
+            if (is_file($path)) {
+                @unlink($path);
+                $this->messenger->info("Removed stale sitemap file: {$file}");
             }
         }
     }
@@ -144,7 +397,7 @@ final class Generator
     /**
      * @return array<int, Section>
      */
-    private function selectSections(): array
+    private function getConfiguredSections(): array
     {
         $sections = $this->config->sections;
 
@@ -163,11 +416,23 @@ final class Generator
             ]);
         }
 
+        return $sections;
+    }
+
+    /**
+     * @param array<int, Section> $allSections
+     * @return array<int, Section>
+     */
+    private function selectSections(array $allSections): array
+    {
+        $enabledSections = array_values(array_filter($allSections, static fn(Section $s): bool => $s->enabled));
+        $sections = $enabledSections;
+
         if ($this->sectionsFilter !== null) {
             $filtered = [];
             foreach ($this->sectionsFilter as $name) {
                 $found = false;
-                foreach ($sections as $section) {
+                foreach ($enabledSections as $section) {
                     if ($section->name === $name) {
                         $filtered[] = $section;
                         $found = true;
@@ -181,7 +446,28 @@ final class Generator
             $sections = $filtered;
         }
 
-        return array_values(array_filter($sections, static fn(Section $s): bool => $s->enabled));
+        if ($this->forceSections !== null) {
+            $selectedNames = array_flip(array_map(static fn(Section $s): string => $s->name, $sections));
+            foreach ($this->forceSections as $name) {
+                if (isset($selectedNames[$name])) {
+                    continue;
+                }
+                $found = false;
+                foreach ($enabledSections as $section) {
+                    if ($section->name === $name) {
+                        $sections[] = $section;
+                        $selectedNames[$name] = true;
+                        $found = true;
+                        break;
+                    }
+                }
+                if (!$found) {
+                    $this->messenger->warning("Section '{$name}' not found in config (force-section)");
+                }
+            }
+        }
+
+        return $sections;
     }
 
     /**
@@ -213,13 +499,11 @@ final class Generator
     }
 
     /**
-     * @param array<int, string> $indexOfSitemapFiles
+     * @return array{0: array<int, string>, 1: int}
      */
-    private function processSection(Section $section, array &$indexOfSitemapFiles): void
+    private function processSection(Section $section): array
     {
         $global = $this->config->global;
-
-        $this->messenger->info("<font color='yellow'>[{$section->name}]</font>");
 
         $saver = new SitemapFileSaver(
             storagePath: $section->sitemapsStorage ?? $global->sitemapsStorage,
@@ -234,7 +518,7 @@ final class Generator
             dateFormatType: $global->dateFormatType,
             filenameMask: $section->filenameMask,
             leadingZero: $section->leadingZero ?? $global->leadingZero,
-            startingSuffix: $section->startingSuffix ?? $global->startingSuffix,
+            startingSuffix: $this->effectiveStartingSuffix($section),
         );
 
         $provider = $this->createProvider($section, $global->sleepBetweenChunks, $global->sleepBetweenSections);
@@ -246,9 +530,10 @@ final class Generator
             $count++;
         }
 
+        $files = [];
         if ($count > 0) {
             $saver->stop();
-            $indexOfSitemapFiles = array_merge($indexOfSitemapFiles, $saver->getIndex());
+            $files = $saver->getIndex();
         }
 
         $this->messenger->info(
@@ -263,6 +548,8 @@ final class Generator
         }
 
         $this->messenger->info('');
+
+        return [$files, $count];
     }
 
     private function createProvider(Section $section, int $globalSleepChunks, int $globalSleepSections): DataProviderInterface
@@ -276,8 +563,8 @@ final class Generator
                 limitUrls: $this->config->global->limitUrls,
                 sleepBetweenChunks: $section->sleepBetweenChunks ?? $globalSleepChunks,
                 messenger: $this->messenger,
-                offset: $section->offset ?? $this->config->global->offset,
-                limit: $section->limit ?? $this->config->global->limit,
+                offset: $this->effectiveOffset($section),
+                limit: $this->effectiveLimit($section),
             ),
             Section::SOURCE_FILE => new FileProvider($section, $this->config->configDir),
             Section::SOURCE_ROOT => new RootProvider(),
@@ -294,14 +581,9 @@ final class Generator
     {
         $global = $this->config->global;
 
-        $mainindex = $global->sitemapsMainindex;
-        if (str_starts_with($mainindex, '$')) {
-            $mainindex = str_replace('$', rtrim($global->sitemapsStorage, '/\\') . '/', $mainindex);
-        }
-
         SitemapIndexWriter::write(
             wwwLocation: $global->sitemapsHref,
-            fsIndexLocation: $mainindex,
+            fsIndexLocation: $this->resolveMainindexPath(),
             files: $indexOfSitemapFiles,
             dateFormatType: $global->dateFormatType,
         );

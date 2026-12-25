@@ -50,7 +50,15 @@ final class Command
                         $sectionsFilter = array_values(array_filter(array_map('trim', explode(',', $sectionsArg))));
                     }
 
-                    $generator = new Generator($config, $messenger, $sectionsFilter);
+                    $force = (bool)$runner->get('force');
+
+                    $forceSectionsArg = $runner->get('force-section');
+                    $forceSections = null;
+                    if ($forceSectionsArg !== null && $forceSectionsArg !== '') {
+                        $forceSections = array_values(array_filter(array_map('trim', explode(',', $forceSectionsArg))));
+                    }
+
+                    $generator = new Generator($config, $messenger, $sectionsFilter, $force, $forceSections);
                     $generator->generate();
 
                     $exitCode = 0;
@@ -65,6 +73,24 @@ final class Command
             'sections',
             null,
             'Comma-separated list of section names to process (default: all)',
+            OptionType::WithValue,
+            null,
+            false
+        );
+
+        $runner->register(
+            'force',
+            null,
+            'Force regeneration of selected sections regardless of refresh_interval',
+            OptionType::Flag,
+            null,
+            false
+        );
+
+        $runner->register(
+            'force-section',
+            null,
+            'Comma-separated list of section names to force regenerate',
             OptionType::WithValue,
             null,
             false
