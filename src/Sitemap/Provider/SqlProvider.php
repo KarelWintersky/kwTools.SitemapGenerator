@@ -19,9 +19,17 @@ final class SqlProvider implements DataProviderInterface
         private readonly int $limitUrls,
         private readonly int $sleepBetweenChunks,
         private readonly ?Messenger $messenger = null,
+        private readonly int $offset = 0,
+        private readonly int $limit = 0,
     ) {
         if ($this->limitUrls <= 0) {
             throw new SitemapGeneratorException("limit_urls must be positive, got {$this->limitUrls}");
+        }
+        if ($this->offset < 0) {
+            throw new SitemapGeneratorException("offset must be >= 0, got {$this->offset}");
+        }
+        if ($this->limit < 0) {
+            throw new SitemapGeneratorException("limit must be >= 0, got {$this->limit}");
         }
     }
 
@@ -57,16 +65,25 @@ final class SqlProvider implements DataProviderInterface
         }
         $urlCount = (int)$row[$raw['sql_count_value']];
 
-        if ($urlCount <= 0) {
+        if ($urlCount <= $this->offset) {
             return;
         }
 
-        $chunksCount = (int)ceil($urlCount / $this->limitUrls);
-        $offset = 0;
+        $availableCount = $urlCount - $this->offset;
+        $sliceCount = $this->limit > 0 ? min($availableCount, $this->limit) : $availableCount;
+
+        if ($sliceCount <= 0) {
+            return;
+        }
+
+        $chunksCount = (int)ceil($sliceCount / $this->limitUrls);
+        $offset = $this->offset;
+        $processed = 0;
         $chunkStart = microtime(true);
 
         for ($i = 0; $i < $chunksCount; $i++) {
-            $query = $dataRequest . " LIMIT {$this->limitUrls} OFFSET {$offset}";
+            $queryLimit = min($this->limitUrls, $sliceCount - $processed);
+            $query = $dataRequest . " LIMIT {$queryLimit} OFFSET {$offset}";
             $dataStatement = $this->connector->query($query);
             if ($dataStatement === false) {
                 throw new SitemapGeneratorException("Section [{$this->section->name}]: data query failed");
@@ -115,7 +132,8 @@ final class SqlProvider implements DataProviderInterface
                 . ' sec.'
             );
 
-            $offset += $this->limitUrls;
+            $offset += $queryLimit;
+            $processed += $queryLimit;
 
             if ($i < $chunksCount - 1 && $this->sleepBetweenChunks > 0) {
                 $this->messenger?->info("  ...Sleeping for {$this->sleepBetweenChunks} ms.");

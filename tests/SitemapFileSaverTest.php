@@ -130,4 +130,45 @@ final class SitemapFileSaverTest extends TestCase
         self::assertSame([], $saver->getIndex());
         self::assertSame([], array_values(array_diff(scandir($dir) ?: [], ['.', '..'])));
     }
+
+    public function testCustomFilenameMaskPaddingAndStartingSuffix(): void
+    {
+        $dir = $this->createTempDir();
+
+        $saver = new SitemapFileSaver(
+            storagePath: $dir,
+            domain: 'http://example.test/',
+            name: 'pages',
+            useGzip: false,
+            maxLinks: 2,
+            filenameMask: 'static-%s',
+            leadingZero: 2,
+            startingSuffix: 0,
+        );
+
+        for ($i = 1; $i <= 5; $i++) {
+            $saver->push("pages/{$i}/", 1700000000);
+        }
+        $saver->stop();
+
+        self::assertSame(['static-00.xml', 'static-01.xml', 'static-02.xml'], $saver->getIndex());
+    }
+
+    public function testDefaultNamingRemainsBackwardCompatible(): void
+    {
+        $dir = $this->createTempDir();
+        $saver = new SitemapFileSaver(
+            storagePath: $dir,
+            domain: 'http://example.test/',
+            name: 'pages',
+            separator: '-',
+            useGzip: true,
+            maxLinks: 1,
+        );
+        $saver->push('pages/1/');
+        $saver->push('pages/2/');
+        $saver->stop();
+
+        self::assertSame(['pages-1.xml.gz', 'pages-2.xml.gz'], $saver->getIndex());
+    }
 }

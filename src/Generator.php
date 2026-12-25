@@ -232,6 +232,9 @@ final class Generator
             maxSize: $global->limitBytes,
             maxLinks: $global->limitUrls,
             dateFormatType: $global->dateFormatType,
+            filenameMask: $section->filenameMask,
+            leadingZero: $section->leadingZero ?? $global->leadingZero,
+            startingSuffix: $section->startingSuffix ?? $global->startingSuffix,
         );
 
         $provider = $this->createProvider($section, $global->sleepBetweenChunks, $global->sleepBetweenSections);
@@ -273,6 +276,8 @@ final class Generator
                 limitUrls: $this->config->global->limitUrls,
                 sleepBetweenChunks: $section->sleepBetweenChunks ?? $globalSleepChunks,
                 messenger: $this->messenger,
+                offset: $section->offset ?? $this->config->global->offset,
+                limit: $section->limit ?? $this->config->global->limit,
             ),
             Section::SOURCE_FILE => new FileProvider($section, $this->config->configDir),
             Section::SOURCE_ROOT => new RootProvider(),

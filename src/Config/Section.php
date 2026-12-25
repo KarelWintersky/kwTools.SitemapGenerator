@@ -24,6 +24,12 @@ final class Section
      * @param string|null          $siteHref    перекрытие глобального sitehref
      * @param int|null             $sleepBetweenSections пауза (мс) после секции
      * @param int|null             $sleepBetweenChunks  пауза (мс) между чанками SQL-выборки
+     * @param string|null          $filenameMask маска имени файла с %s (без расширения)
+     * @param int|null             $leadingZero  ширина паддинга суффикса нулями
+     * @param int|null             $offset       SQL OFFSET для выборки
+     * @param int|null             $limit        максимум строк за генерацию (0 = без лимита)
+     * @param int|null             $startingSuffix первый номер файла секции
+     * @param int|null             $refreshInterval период ротации в секундах
      * @param array<string, mixed> $raw         оригинальная секция конфига
      */
     public function __construct(
@@ -41,6 +47,12 @@ final class Section
         public readonly ?int $sleepBetweenSections,
         public readonly ?int $sleepBetweenChunks,
         public readonly array $raw,
+        public readonly ?string $filenameMask = null,
+        public readonly ?int $leadingZero = null,
+        public readonly ?int $offset = null,
+        public readonly ?int $limit = null,
+        public readonly ?int $startingSuffix = null,
+        public readonly ?int $refreshInterval = null,
     ) {
     }
 
@@ -66,6 +78,14 @@ final class Section
             sleepBetweenSections: isset($raw['sleep_between_sections']) ? (int)$raw['sleep_between_sections'] : null,
             sleepBetweenChunks: isset($raw['sleep_between_chunks']) ? (int)$raw['sleep_between_chunks'] : null,
             raw: $raw,
+            filenameMask: isset($raw['filename_mask']) ? (string)$raw['filename_mask'] : null,
+            leadingZero: isset($raw['leading_zero']) ? (int)$raw['leading_zero'] : null,
+            offset: isset($raw['offset']) ? (int)$raw['offset'] : null,
+            limit: isset($raw['limit']) ? (int)$raw['limit'] : null,
+            startingSuffix: isset($raw['starting_suffix']) ? (int)$raw['starting_suffix'] : null,
+            refreshInterval: isset($raw['refresh_interval'])
+                ? Duration::parse($raw['refresh_interval'], "Section '{$name}'.refresh_interval")
+                : null,
         );
     }
 }

@@ -33,7 +33,7 @@ final class ConfigLoader
         $validator = new ConfigValidator();
         $validator->validate($raw);
 
-        $global = GlobalSettings::fromArray($raw['global_settings']);
+        $global = GlobalSettings::fromArray($raw['global_settings'], $file);
         $database = isset($raw['database']) ? DatabaseSettings::fromArray($raw['database']) : null;
 
         $sections = [];
@@ -46,6 +46,7 @@ final class ConfigLoader
             database: $database,
             sections: $sections,
             configDir: dirname($file),
+            configPath: $file,
         );
     }
 }

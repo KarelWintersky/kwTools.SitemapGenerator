@@ -12,6 +12,11 @@ final class GlobalSettings
     public const DEFAULT_PRIORITY = 0.5;
     public const DEFAULT_SEPARATOR = '-';
     public const DATE_FORMAT_ISO8601 = 'iso8601';
+    public const DEFAULT_LEADING_ZERO = 0;
+    public const DEFAULT_OFFSET = 0;
+    public const DEFAULT_LIMIT = 0;
+    public const DEFAULT_STARTING_SUFFIX = 1;
+    public const DEFAULT_REFRESH_INTERVAL = 0;
 
     public function __construct(
         public readonly string $sitehref,
@@ -30,18 +35,35 @@ final class GlobalSettings
         public readonly int $sleepBetweenChunks,
         public readonly string $locale,
         public readonly string $logFile,
+        public readonly string $stateFile,
+        public readonly int $leadingZero,
+        public readonly int $offset,
+        public readonly int $limit,
+        public readonly int $startingSuffix,
+        public readonly int $refreshInterval,
     ) {
     }
 
     /**
      * @param array<string, mixed> $raw
      */
-    public static function fromArray(array $raw): self
+    public static function fromArray(array $raw, string $configFile = ''): self
     {
         $includeRootPage = $raw['include_root_page'] ?? 0;
         if (is_bool($includeRootPage)) {
             $includeRootPage = $includeRootPage ? 1 : 0;
         }
+
+        $stateFile = (string)($raw['state_file'] ?? '');
+        if ($stateFile === '' && $configFile !== '') {
+            $stateFile = $configFile . '.state.json';
+        } elseif ($stateFile !== '' && str_contains($stateFile, '$') && $configFile !== '') {
+            $stateFile = str_replace('$', dirname($configFile), $stateFile);
+        }
+
+        $refreshInterval = isset($raw['refresh_interval'])
+            ? Duration::parse($raw['refresh_interval'], 'global_settings.refresh_interval')
+            : self::DEFAULT_REFRESH_INTERVAL;
 
         return new self(
             sitehref: (string)($raw['sitehref'] ?? ''),
@@ -60,6 +82,12 @@ final class GlobalSettings
             sleepBetweenChunks: (int)($raw['sleep_between_chunks'] ?? 0),
             locale: (string)($raw['locale'] ?? 'en'),
             logFile: (string)($raw['log_file'] ?? ''),
+            stateFile: $stateFile,
+            leadingZero: (int)($raw['leading_zero'] ?? self::DEFAULT_LEADING_ZERO),
+            offset: (int)($raw['offset'] ?? self::DEFAULT_OFFSET),
+            limit: (int)($raw['limit'] ?? self::DEFAULT_LIMIT),
+            startingSuffix: (int)($raw['starting_suffix'] ?? self::DEFAULT_STARTING_SUFFIX),
+            refreshInterval: $refreshInterval,
         );
     }
 

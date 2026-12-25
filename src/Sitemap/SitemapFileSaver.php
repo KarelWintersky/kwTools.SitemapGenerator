@@ -20,6 +20,8 @@ final class SitemapFileSaver
     private string $domain;
     private string $name;
     private string $separator;
+    private ?string $filenameMask;
+    private int $leadingZero;
 
     private ?float $defaultPriority;
     private ?string $defaultChangefreq;
@@ -50,6 +52,9 @@ final class SitemapFileSaver
      * @param int    $maxSize     максимальный размер файла в байтах
      * @param int    $maxLinks    максимальное количество ссылок в файле
      * @param string $dateFormatType 'iso8601' | иное => Y-m-d
+     * @param string|null $filenameMask маска имени файла с %s (без расширения)
+     * @param int $leadingZero ширина паддинга суффикса нулями (0 = без паддинга)
+     * @param int $startingSuffix первый номер файла секции
      */
     public function __construct(
         string $storagePath,
@@ -62,6 +67,9 @@ final class SitemapFileSaver
         int $maxSize = 50000000,
         int $maxLinks = 50000,
         string $dateFormatType = 'iso8601',
+        ?string $filenameMask = null,
+        int $leadingZero = 0,
+        int $startingSuffix = 1,
     ) {
         if ($maxSize <= 0) {
             throw new SitemapGeneratorException("limit_bytes must be positive, got {$maxSize}");
@@ -69,11 +77,23 @@ final class SitemapFileSaver
         if ($maxLinks <= 0) {
             throw new SitemapGeneratorException("limit_urls must be positive, got {$maxLinks}");
         }
+        if ($leadingZero < 0) {
+            throw new SitemapGeneratorException("leading_zero must be >= 0, got {$leadingZero}");
+        }
+        if ($startingSuffix < 0) {
+            throw new SitemapGeneratorException("starting_suffix must be >= 0, got {$startingSuffix}");
+        }
+        if ($filenameMask !== null && substr_count($filenameMask, '%s') !== 1) {
+            throw new SitemapGeneratorException("filename_mask must contain exactly one '%s' placeholder");
+        }
 
         $this->storagePath = rtrim($storagePath, '/\\') . '/';
         $this->domain = $domain;
         $this->name = $name;
         $this->separator = $separator;
+        $this->filenameMask = $filenameMask;
+        $this->leadingZero = $leadingZero;
+        $this->currentFileNumber = $startingSuffix - 1;
         $this->defaultPriority = $priority ? $priority : null;
         $this->defaultChangefreq = $changefreq ? $changefreq : null;
         $this->useGzip = $useGzip;
@@ -134,7 +154,12 @@ final class SitemapFileSaver
 
         $this->buffer .= self::XML_FOOTER;
 
-        $filename = $this->name . $this->separator . $this->currentFileNumber;
+        $suffix = str_pad((string)$this->currentFileNumber, $this->leadingZero, '0', STR_PAD_LEFT);
+        $baseFilename = $this->filenameMask !== null
+            ? str_replace('%s', $suffix, $this->filenameMask)
+            : $this->name . $this->separator . $suffix;
+
+        $filename = $baseFilename;
 
         if ($this->useGzip) {
             $filename .= '.xml.gz';

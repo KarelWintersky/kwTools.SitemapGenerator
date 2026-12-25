@@ -104,6 +104,40 @@ final class ConfigValidator
         ) {
             throw new ConfigException("Option 'date_format_type' must be a non-empty string");
         }
+
+        if (isset($global['state_file'])
+            && (!is_string($global['state_file']) || trim($global['state_file']) === '')
+        ) {
+            throw new ConfigException("Option 'state_file' must be a non-empty string");
+        }
+
+        $this->validateNumericOptions($global, 'global_settings');
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    private function validateNumericOptions(array $values, string $scope): void
+    {
+        if (isset($values['leading_zero'])) {
+            $value = $this->intValue($values['leading_zero'], "{$scope}.leading_zero");
+            if ($value < 0 || $value > 10) {
+                throw new ConfigException("Option '{$scope}.leading_zero' must be in range 0..10, got {$value}");
+            }
+        }
+
+        foreach (['offset', 'limit', 'starting_suffix'] as $key) {
+            if (isset($values[$key])) {
+                $value = $this->intValue($values[$key], "{$scope}.{$key}");
+                if ($value < 0) {
+                    throw new ConfigException("Option '{$scope}.{$key}' must be >= 0, got {$value}");
+                }
+            }
+        }
+
+        if (isset($values['refresh_interval'])) {
+            Duration::parse($values['refresh_interval'], "{$scope}.refresh_interval");
+        }
     }
 
     /**
@@ -185,6 +219,26 @@ final class ConfigValidator
         if (isset($section['lastmod']) && !is_string($section['lastmod'])) {
             throw new ConfigException("Section '{$name}': 'lastmod' must be a string");
         }
+
+        if (isset($section['filename_mask'])) {
+            if (!is_string($section['filename_mask']) || trim($section['filename_mask']) === '') {
+                throw new ConfigException("Section '{$name}': 'filename_mask' must be a non-empty string");
+            }
+            $mask = $section['filename_mask'];
+            if (substr_count($mask, '%s') !== 1) {
+                throw new ConfigException("Section '{$name}': 'filename_mask' must contain exactly one '%s' placeholder");
+            }
+            if (preg_match('#[\\\\/]#', $mask)) {
+                throw new ConfigException("Section '{$name}': 'filename_mask' must not contain path separators");
+            }
+            if (preg_match('/\.(xml\.gz|xml|gz)$/i', $mask)) {
+                throw new ConfigException(
+                    "Section '{$name}': 'filename_mask' must not include an extension (.xml/.gz is added automatically)"
+                );
+            }
+        }
+
+        $this->validateNumericOptions($section, "Section '{$name}'");
 
         match ($source) {
             Section::SOURCE_SQL => $this->validateSqlSection($name, $section),

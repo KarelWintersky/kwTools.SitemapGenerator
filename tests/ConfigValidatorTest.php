@@ -44,6 +44,53 @@ final class ConfigValidatorTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testNewOptionsAreOptionalAndParsed(): void
+    {
+        $dir = $this->createTempDir();
+        $config = $this->baseConfig(['offset' => '10', 'limit' => '100', 'leading_zero' => '3', 'starting_suffix' => '0', 'filename_mask' => 'p-%s', 'refresh_interval' => '24h'], [
+            'global_settings' => [
+                'state_file' => '$/state.json',
+                'offset' => 5,
+                'limit' => 500,
+                'leading_zero' => 2,
+                'starting_suffix' => 1,
+                'refresh_interval' => '10m',
+            ],
+        ]);
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, \Symfony\Component\Yaml\Yaml::dump($config, 10));
+        $loaded = ConfigLoader::load($configPath);
+        $section = $loaded->sections[0];
+
+        self::assertSame($dir . '/state.json', $loaded->global->stateFile);
+        self::assertSame(5, $loaded->global->offset);
+        self::assertSame(500, $loaded->global->limit);
+        self::assertSame(2, $loaded->global->leadingZero);
+        self::assertSame(600, $loaded->global->refreshInterval);
+        self::assertSame(10, $section->offset);
+        self::assertSame(100, $section->limit);
+        self::assertSame(3, $section->leadingZero);
+        self::assertSame(0, $section->startingSuffix);
+        self::assertSame('p-%s', $section->filenameMask);
+        self::assertSame(86400, $section->refreshInterval);
+    }
+
+    public function testDefaultStateFileIsConfigNamePlusStateJson(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $dir . '/my.yaml';
+        file_put_contents($configPath, \Symfony\Component\Yaml\Yaml::dump($this->baseConfig(), 10));
+
+        $loaded = ConfigLoader::load($configPath);
+
+        self::assertSame($configPath . '.state.json', $loaded->global->stateFile);
+        self::assertSame(0, $loaded->global->limit);
+        self::assertSame(0, $loaded->global->offset);
+        self::assertSame(0, $loaded->global->leadingZero);
+        self::assertSame(1, $loaded->global->startingSuffix);
+        self::assertSame(0, $loaded->global->refreshInterval);
+    }
+
     public function testDisabledBrokenSectionIsIgnored(): void
     {
         $config = $this->baseConfig();
@@ -215,6 +262,48 @@ final class ConfigValidatorTest extends TestCase
                     return $c;
                 },
                 "Unsupported database driver 'oracle'",
+            ],
+            'invalid refresh interval' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['refresh_interval'] = '24x';
+                    return $c;
+                },
+                'must be a non-negative duration',
+            ],
+            'negative global offset' => [
+                static function (array $c): array {
+                    $c['global_settings']['offset'] = -1;
+                    return $c;
+                },
+                "Option 'global_settings.offset' must be >= 0",
+            ],
+            'limit too big for leading zero' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['leading_zero'] = 11;
+                    return $c;
+                },
+                "Option 'Section 'pages'.leading_zero' must be in range 0..10",
+            ],
+            'mask without placeholder' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['filename_mask'] = 'pages';
+                    return $c;
+                },
+                "must contain exactly one '%s' placeholder",
+            ],
+            'mask with extension' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['filename_mask'] = 'pages-%s.xml';
+                    return $c;
+                },
+                'must not include an extension',
+            ],
+            'mask with path separator' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['filename_mask'] = 'sub/pages-%s';
+                    return $c;
+                },
+                'must not contain path separators',
             ],
         ];
     }

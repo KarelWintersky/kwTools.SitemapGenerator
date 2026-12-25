@@ -152,4 +152,54 @@ final class SqlProviderTest extends TestCase
 
         self::assertSame([], iterator_to_array($provider->yieldUrls()));
     }
+
+    public function testOffsetAndLimitSelectSlice(): void
+    {
+        $provider = new SqlProvider($this->connector(), $this->section(), 10, 0, null, 1, 1);
+
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertSame([['articles/2/', '2024-02-03 15:30:00']], $urls);
+    }
+
+    public function testOffsetWithoutLimit(): void
+    {
+        $provider = new SqlProvider($this->connector(), $this->section(), 10, 0, null, 1, 0);
+
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertSame([
+            ['articles/2/', '2024-02-03 15:30:00'],
+            ['articles/3/', '2024-03-04 00:00:00'],
+        ], $urls);
+    }
+
+    public function testOffsetBeyondCountYieldsNothing(): void
+    {
+        $provider = new SqlProvider($this->connector(), $this->section(), 10, 0, null, 100, 10);
+
+        self::assertSame([], iterator_to_array($provider->yieldUrls()));
+    }
+
+    public function testLimitSmallerThanFileLimitIsRespected(): void
+    {
+        // limit=1, при этом limitUrls=10: SQL-выборка не должна вернуть лишние строки
+        $provider = new SqlProvider($this->connector(), $this->section(), 10, 0, null, 0, 1);
+
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertSame([['articles/1/', '2024-01-01 12:00:00']], $urls);
+    }
+
+    public function testOffsetAndLimitAcrossChunks(): void
+    {
+        $provider = new SqlProvider($this->connector(), $this->section(), 1, 0, null, 1, 2);
+
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertSame([
+            ['articles/2/', '2024-02-03 15:30:00'],
+            ['articles/3/', '2024-03-04 00:00:00'],
+        ], $urls);
+    }
 }
