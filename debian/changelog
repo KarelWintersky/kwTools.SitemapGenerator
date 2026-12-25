@@ -1,3 +1,10 @@
+kwsitemapgenerator (2.100.3) stable; urgency=medium
+
+  * [*] build_phar.sh: сборка PHAR без apt-get в Docker (multi-stage composer), зависимости готовятся на хосте
+  * [*] сборка DEB/PHAR больше не зависит от доступа к deb.debian.org на билд-сервере
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Fri, 25 Dec 2026 20:50:00 +0300
+
 kwsitemapgenerator (2.100.2) stable; urgency=medium
 
   * [+] filename_mask, leading_zero, starting_suffix — настройка маски имени файлов sitemap
