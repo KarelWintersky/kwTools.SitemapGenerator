@@ -8,8 +8,11 @@ use Arris\Toolkit\CLIConsole;
 
 final class Messenger
 {
+    private bool $logWriteErrorReported = false;
+
     public function __construct(
         private readonly bool $verbose,
+        private readonly string $logFile = '',
     ) {
     }
 
@@ -25,6 +28,7 @@ final class Messenger
     {
         if ($always || $this->verbose) {
             CLIConsole::say($message);
+            $this->log('INFO', $message);
         }
     }
 
@@ -40,11 +44,45 @@ final class Messenger
 
     public function warning(string $message): void
     {
-        $this->say("<font color='yellow'>[WARNING]</font> {$message}", true);
+        $this->writeStderr('WARNING', $message);
+        $this->log('WARNING', $message);
     }
 
     public function error(string $message): void
     {
-        $this->say("<font color='red'>[ERROR]</font> {$message}", true);
+        $this->writeStderr('ERROR', $message);
+        $this->log('ERROR', $message);
+    }
+
+    private function writeStderr(string $level, string $message): void
+    {
+        $text = trim(strip_tags($message));
+        fwrite(STDERR, "[{$level}] {$text}" . PHP_EOL);
+    }
+
+    private function log(string $level, string $message): void
+    {
+        if ($this->logFile === '') {
+            return;
+        }
+
+        $directory = dirname($this->logFile);
+        if (!is_dir($directory)) {
+            @mkdir($directory, 0775, true);
+        }
+
+        $text = trim(strip_tags($message));
+        if ($text === '') {
+            return;
+        }
+
+        $line = '[' . date('Y-m-d H:i:s') . "] [{$level}] {$text}" . PHP_EOL;
+
+        if (@file_put_contents($this->logFile, $line, FILE_APPEND | LOCK_EX) === false) {
+            if (!$this->logWriteErrorReported) {
+                $this->logWriteErrorReported = true;
+                fwrite(STDERR, "[WARNING] Cannot write log file: {$this->logFile}" . PHP_EOL);
+            }
+        }
     }
 }

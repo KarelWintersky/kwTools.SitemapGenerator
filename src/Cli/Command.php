@@ -8,7 +8,6 @@ use Arris\SitemapGenerator\Config\ConfigLoader;
 use Arris\SitemapGenerator\Generator;
 use Arris\SitemapGenerator\Output\Messenger;
 use Arris\SitemapGenerator\Version;
-use Arris\Toolkit\CLIConsole;
 use Arris\Toolkit\CLI\OptionType;
 use Arris\Toolkit\CLIRunner;
 use Throwable;
@@ -40,7 +39,7 @@ final class Command
                 try {
                     $config = ConfigLoader::load($configFile);
 
-                    $messenger = new Messenger($config->global->logging || $runner->isVerbose());
+                    $messenger = new Messenger($config->global->logging || $runner->isVerbose(), $config->global->logFile);
 
                     $sectionsArg = $runner->get('sections');
                     $sectionsFilter = null;
@@ -53,7 +52,7 @@ final class Command
 
                     $exitCode = 0;
                 } catch (Throwable $e) {
-                    CLIConsole::say("<font color='red'>[ERROR]</font> {$e->getMessage()}");
+                    fwrite(STDERR, '[ERROR] ' . $e->getMessage() . PHP_EOL);
                     $exitCode = 1;
                 }
             }
@@ -68,7 +67,12 @@ final class Command
             false
         );
 
-        $runner->run();
+        try {
+            $runner->run();
+        } catch (Throwable $e) {
+            fwrite(STDERR, '[ERROR] ' . $e->getMessage() . PHP_EOL);
+            return 1;
+        }
 
         return $exitCode;
     }

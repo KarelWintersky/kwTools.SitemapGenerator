@@ -22,6 +22,8 @@ final class FileProvider implements DataProviderInterface
 
         if (str_contains($filename, '$')) {
             $filename = str_replace('$', $this->configDir, $filename);
+        } elseif (!str_starts_with($filename, '/') && !preg_match('#^[A-Za-z]:[\\\\/]#', $filename)) {
+            $filename = rtrim($this->configDir, '/\\') . '/' . $filename;
         }
 
         if (!is_file($filename) || !is_readable($filename)) {
@@ -48,7 +50,10 @@ final class FileProvider implements DataProviderInterface
                     $value = '';
                 }
 
-                yield [sprintf($this->section->urlLocation, $value), $lastmod];
+                $location = sprintf($this->section->urlLocation, $value);
+                $location = preg_replace('#/+#', '/', $location) ?? $location;
+
+                yield [$location, $lastmod];
             }
         } finally {
             fclose($handle);

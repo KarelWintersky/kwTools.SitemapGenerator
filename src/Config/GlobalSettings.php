@@ -29,6 +29,7 @@ final class GlobalSettings
         public readonly int $sleepBetweenSections,
         public readonly int $sleepBetweenChunks,
         public readonly string $locale,
+        public readonly string $logFile,
     ) {
     }
 
@@ -55,6 +56,7 @@ final class GlobalSettings
             sleepBetweenSections: (int)($raw['sleep_between_sections'] ?? 0),
             sleepBetweenChunks: (int)($raw['sleep_between_chunks'] ?? 0),
             locale: (string)($raw['locale'] ?? 'en'),
+            logFile: (string)($raw['log_file'] ?? ''),
         );
     }
 

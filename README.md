@@ -2,13 +2,14 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.99.0 (refactored, в разработке под 3.*)
+Version 2.99.4 (refactored, в разработке под 3.*)
 
 # Установка
 
 ## Пререквезиты
 
-PHP 8.2+ (php-cli, php-pdo, php-xml, ext-zlib), Composer.
+PHP 8.2+ (php-cli, php-pdo, php-xml, php-mbstring, ext-zlib), Composer.
+Для работы с БД требуется соответствующее расширение PDO: `pdo_mysql`, `pdo_pgsql` или `pdo_sqlite`.
 
 ## Из исходников
 
@@ -90,16 +91,17 @@ global_settings:
 Опциональные опции:
 
 ```
-  sitemaps_filename_separator: '-'      ; разделитель корня имени файла и его номера (по умолчанию '-')
-  limit_urls: 50000                     ; максимальное количество URL в файле (по умолчанию 50000)
-  limit_bytes: 50000000                 ; максимальный размер файла без сжатия (по умолчанию 50000000)
-  use_gzip: true                        ; использовать ли gzip-сжатие (по умолчанию true)
-  logging: true                         ; выводить ли прогресс генерации (по умолчанию true)
-  date_format_type: 'iso8601'           ; 'iso8601' (2004-12-23T18:00:15+00:00) или 'YMD' (2004-12-23)
-  include_root_page: 1                  ; 0 - не создавать секцию корня; 1 - создать root-файл; строка - имя файла корня
-  sleep_between_sections: 0             ; пауза (мс) между секциями
-  sleep_between_chunks: 0               ; пауза (мс) между чанками SQL-выборки
+  sitemaps_filename_separator: '-'      # разделитель корня имени файла и его номера (по умолчанию '-')
+  limit_urls: 50000                     # максимальное количество URL в файле (по умолчанию 50000, максимум 50000)
+  limit_bytes: 50000000                 # максимальный размер файла без сжатия (по умолчанию 50000000, максимум 52428800)
+  use_gzip: true                        # использовать ли gzip-сжатие (по умолчанию true)
+  logging: true                         # выводить ли прогресс генерации (по умолчанию true)
+  date_format_type: 'iso8601'           # 'iso8601' (2004-12-23T18:00:15+00:00) или 'YMD' (2004-12-23)
+  include_root_page: 1                  # 0 - не создавать секцию корня; 1 - создать root-файл; строка - имя файла корня
+  sleep_between_sections: 0             # пауза (мс) между секциями
+  sleep_between_chunks: 0               # пауза (мс) между чанками SQL-выборки
   locale: 'en'                          ; локаль сообщений: 'en' или 'ru'
+  log_file: '/var/log/sitemapgenerator.log' ; необязательный файл журнала (timestamp, уровень, сообщение)
 ```
 
 ## Секция настроек подключения к БД
@@ -108,8 +110,8 @@ global_settings:
 
 ```
 database:
-  driver: 'mysql'            ; mysql | pgsql | sqlite
-  hostname: 'localhost'      ; для sqlite - абсолютный путь к файлу БД
+  driver: 'mysql'            # mysql | pgsql | sqlite
+  hostname: 'localhost'      # для sqlite - абсолютный путь к файлу БД
   username: 'sitemapcreator'
   password: 'sitemappassword'
   database: 'example'
@@ -130,9 +132,9 @@ sections:
     source: 'sql'
     sql_count_request: 'SELECT COUNT(id) AS cnt FROM articles WHERE actual = 1'
     sql_count_value: 'cnt'
-    sql_data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1'
+    sql_data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'  # ORDER BY обязателен; LIMIT добавляется автоматически
     sql_data_id: 'id'
-    sql_data_lastmod: 'lastmod'          ; или 'NOW()' - использовать текущий момент времени
+    sql_data_lastmod: 'lastmod'          # или 'NOW()' - использовать текущий момент времени
     url_location: 'articles/%s/'
     url_priority: '0.5'
     url_changefreq: 'daily'
@@ -144,7 +146,7 @@ sections:
 sections:
   countries:
     source: 'file'
-    filename: '$/countries.txt'          ; '$' означает каталог файла конфигурации
+    filename: '$/countries.txt'          # '$' означает каталог файла конфигурации
     url_location: 'countries/%s/'
     url_priority: '0.5'
     url_changefreq: 'weekly'

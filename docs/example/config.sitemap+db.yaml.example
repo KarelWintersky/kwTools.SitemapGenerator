@@ -1,0 +1,92 @@
+# Пример конфигурации Sitemap Generator 2.99.x (YAML)
+
+# [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Глобальные настройки
+global_settings:
+  # URL сайта (домен, включая финальный слэш)
+  sitehref: 'http://www.example.com/'
+
+  # URL (включая домен и финальный слэш) к промежуточным файлам сайтмапов
+  sitemaps_href: 'http://www.example.com/sitemaps/'
+
+  # Директория, куда записываются файлы сайтмапов
+  sitemaps_storage: '/var/www/example.com/sitemaps/'
+
+  # Путь к основному (индексному) файлу сайтмапа.
+  # Префикс '$' означает, что файл сохраняется в каталог sitemaps_storage
+  sitemaps_mainindex: '$sitemap.xml'
+
+  # Разделитель между корнем имени файла и его номером (по умолчанию '-')
+  sitemaps_filename_separator: '-'
+
+  # Максимальное количество URL в одном файле sitemap (по умолчанию 50000)
+  limit_urls: 50000
+
+  # Максимальный размер промежуточного файла без сжатия (по умолчанию 50000000)
+  limit_bytes: 50000000
+
+  # Использовать ли gzip-сжатие (по умолчанию true). Перекрывается в секции
+  use_gzip: true
+
+  # Выводить ли прогресс генерации (по умолчанию true). Перекрывается ключом --verbose
+  logging: true
+
+  # Формат даты: 'iso8601' (2004-12-23T18:00:15+00:00) или 'YMD' (2004-12-23)
+  date_format_type: 'iso8601'
+
+  # Создавать ли секцию с локейшеном корня сайта:
+  #   0/false - не создавать
+  #   1/true  - создать файл root-1.xml.gz
+  #   строка  - создать файл с указанным корнем имени
+  include_root_page: 1
+
+  # Пауза (мс) между секциями (по умолчанию 0). Может быть переопределена в секции
+  sleep_between_sections: 0
+
+  # Пауза (мс) между чанками SQL-выборки (по умолчанию 0). Может быть переопределена в секции
+  sleep_between_chunks: 0
+
+  # Локаль сообщений: 'en' или 'ru' (по умолчанию 'en')
+  locale: 'en'
+
+  # Необязательный файл журнала (timestamp, уровень, сообщение)
+  # log_file: '/var/log/sitemapgenerator.log'
+
+# [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Настройки подключения к БД.
+# Нужна, только если есть секции с source: sql
+database:
+  driver: 'mysql'              # mysql | pgsql | sqlite
+  hostname: 'localhost'        # для sqlite - абсолютный путь к файлу БД
+  username: 'sitemapcreator'
+  password: 'sitemappassword'
+  database: 'example'
+  port: 3306
+  charset: 'utf8mb4'
+  charset_collate: 'utf8mb4_unicode_ci'
+
+# [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Секции сайтмапы. Ключ каждой секции - её имя.
+sections:
+  # --- данные из БД ---
+  articles:
+    enabled: 1
+    source: 'sql'
+    radical: 'articles'
+    sql_count_request: 'SELECT COUNT(id) AS cnt FROM articles WHERE actual = 1'
+    sql_count_value: 'cnt'
+    # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически
+    sql_data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'
+    sql_data_id: 'id'
+    sql_data_lastmod: 'lastmod'   # или 'NOW()' - использовать текущее время
+    url_location: 'articles/%s/'
+    url_priority: '0.5'
+    url_changefreq: 'daily'
+
+  # --- данные из текстового файла ---
+  countries:
+    enabled: 1
+    source: 'file'
+    radical: 'countries'
+    filename: '$/countries.txt'   # '$' означает каталог файла конфигурации
+    url_location: 'countries/%s/'
+    url_priority: '0.5'
+    url_changefreq: 'weekly'
+    lastmod: 'NOW()'
