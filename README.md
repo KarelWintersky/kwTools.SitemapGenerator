@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.100.1 (refactored, в разработке под 3.*)
+Version 2.100.2 (refactored, в разработке под 3.*)
 
 # Установка
 
@@ -51,7 +51,9 @@ sitemapgenerator --config /path/to/my_sitemap.yaml
 ## Параметры командной строки
 
 - `--config` - обязательная опция, указывает путь к YAML-конфигу.
-- `--sections` - необязательная опция, список имён секций (через запятую) для обработки. Обрабатываются только указанные секции.
+- `--sections` - необязательная опция, список имён секций (через запятую) для обработки. Обрабатываются только указанные секции; `refresh_interval` при этом соблюдается.
+- `--force` - необязательная опция, перегенерировать все выбранные секции, игнорируя `refresh_interval`.
+- `--force-section=a,b` - необязательная опция, принудительно перегенерировать указанные секции (добавляются к выбранным).
 - `--help` - необязательная опция, выводит справку.
 - `--verbose` - необязательная опция, перекрывает опцию конфигурации `logging` из глобальной секции и выводит прогресс создания sitemaps.
 
@@ -111,9 +113,17 @@ global_settings:
   include_root_page: 1                  # 0 - не создавать секцию корня; 1 - создать root-файл; строка - имя файла корня
   sleep_between_sections: 0             # пауза (мс) между секциями
   sleep_between_chunks: 0               # пауза (мс) между чанками SQL-выборки
-  locale: 'en'                          ; локаль сообщений: 'en' или 'ru'
+  locale: 'en'                          # локаль сообщений: 'en' или 'ru'
   log_file: '/var/log/sitemapgenerator.log' # необязательный файл журнала (timestamp, уровень, сообщение)
+  state_file: '$/my_sitemap.state.json' # файл состояния; по умолчанию <имя_конфига>.state.json рядом с конфигом
+  leading_zero: 0                       # ширина паддинга суффикса нулями (0 = без паддинга)
+  offset: 0                             # SQL OFFSET по умолчанию для секций
+  limit: 0                              # максимум строк на секцию (0 = без ограничения)
+  starting_suffix: 1                    # первый номер файла секции (по умолчанию 1)
+  refresh_interval: 0                   # период ротации секций (0 = генерировать каждый запуск)
 ```
+
+`refresh_interval` принимает секунды или строку вида `10m`, `24h`, `7d`, `1w`, а также комбинации `1h30m`. Значение `0` (по умолчанию) означает «генерировать при каждом запуске» — поведение полностью совместимо с версиями 2.99.x.
 
 ## Секция настроек подключения к БД
 
@@ -188,7 +198,67 @@ sections:
 - `sitemaps_storage` - перекрывает глобальную `sitemaps_storage` для секции.
 - `site_href` - перекрывает глобальную `sitehref` для секции.
 - `sleep_between_sections` / `sleep_between_chunks` - перекрывают глобальные значения.
+- `filename_mask` - маска имени файла с ровно одним `%s` и без расширения (например `articles-%s`); `.xml`/`.xml.gz` добавляется автоматически. По умолчанию `<radical><separator>%s`.
+- `leading_zero` - ширина паддинга номера файла нулями (int, 0..10, по умолчанию 0).
+- `offset` / `limit` - срез строк для выборки SQL-секции (`limit: 0` — без ограничения).
+- `starting_suffix` - первый номер файла секции (по умолчанию 1; при нескольких файлах номера идут подряд).
+- `refresh_interval` - минимальный интервал между успешными генерациями секции (см. «Инкрементальная генерация»).
 - `enabled` - признак обработки секции.
+
+# Инкрементальная генерация и ротация секций
+
+Для больших сайтов можно разбить данные на «базовые» редко меняющиеся секции и «актуальные» часто меняющиеся секции, как rotate-индексы в Sphinx/Manticore. Генератор сам расписание не хранит: его запускает внешний крон (например, раз в 10 минут), а внутри для каждой секции задаётся период `refresh_interval`.
+
+Секция перегенерируется на запуске, если:
+- для неё ещё нет успешной записи в state-файле;
+- истёк `refresh_interval` с момента последней успешной генерации;
+- изменился конфиг секции (`config_hash`);
+- пропал хотя бы один сгенерированный файл;
+- передан `--force` / `--force-section` или секция выбрана впервые.
+
+Если ничего генерировать не нужно, генератор не подключается к БД и не переписывает `sitemap.xml`/state-файл. Если в одной секции произошла ошибка, её старые файлы, запись в индексе и state сохраняются, статус помечается `error`, а код возврата становится ненулевым.
+
+Пример с двумя секциями (SQL-условия задаются в запросах):
+
+```yaml
+global_settings:
+  state_file: '$/.sitemap-state.json'   # по умолчанию <имя_конфига>.state.json
+  leading_zero: 2
+  refresh_interval: '24h'               # глобальный дефолт, можно перекрыть в секции
+
+sections:
+  articles_base:
+    source: sql
+    filename_mask: 'articles-%s'        # -> articles-00.xml.gz, articles-01.xml.gz, ...
+    offset: 0
+    limit: 20000
+    starting_suffix: 0
+    refresh_interval: '24h'
+    sql_count_request: "SELECT COUNT(id) AS cnt FROM articles WHERE date_add < CURDATE()"
+    sql_data_request: "SELECT id, cdate FROM articles WHERE date_add < CURDATE() ORDER BY id"
+    sql_count_value: 'cnt'
+    sql_data_id: 'id'
+    sql_data_lastmod: 'cdate'
+    url_location: 'articles/%s/'
+    url_changefreq: 'daily'
+
+  articles_today:
+    source: sql
+    filename_mask: 'articles-today-%s'
+    offset: 0
+    limit: 1000
+    starting_suffix: 0
+    refresh_interval: '10m'
+    sql_count_request: "SELECT COUNT(id) AS cnt FROM articles WHERE date_add >= CURDATE()"
+    sql_data_request: "SELECT id, cdate FROM articles WHERE date_add >= CURDATE() ORDER BY id"
+    sql_count_value: 'cnt'
+    sql_data_id: 'id'
+    sql_data_lastmod: 'cdate'
+    url_location: 'articles/%s/'
+    url_changefreq: 'hourly'
+```
+
+State-файл (JSON, атомарная запись) хранит по секциям статус, `generated_at`, `next_run_at`, `config_hash`, список файлов и ошибку последней попытки. `sitemap.xml` собирается из state по всем включённым секциям в порядке конфига. При изменении конфига секции она перегенерируется вне зависимости от TTL. Поведение без новых параметров (`refresh_interval: 0`, `offset: 0`, `limit: 0`, `leading_zero: 0`, `starting_suffix: 1`) идентично версии 2.99.x.
 
 # Скорость работы
 

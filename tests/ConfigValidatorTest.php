@@ -34,7 +34,7 @@ final class ConfigValidatorTest extends TestCase
     {
         $config = ConfigLoader::load(dirname(__DIR__) . '/docs/example/config.sitemap+db.yaml.example');
 
-        self::assertCount(2, $config->sections);
+        self::assertCount(3, $config->sections);
         self::assertNotNull($config->database);
     }
 

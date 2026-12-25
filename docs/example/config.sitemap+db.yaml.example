@@ -1,4 +1,4 @@
-# Пример конфигурации Sitemap Generator 2.99.x (YAML)
+# Пример конфигурации Sitemap Generator 2.100.x (YAML)
 
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Глобальные настройки
 global_settings:
@@ -51,6 +51,17 @@ global_settings:
   # Необязательный файл журнала (timestamp, уровень, сообщение)
   # log_file: '/var/log/sitemapgenerator.log'
 
+  # Файл состояния для инкрементальной генерации и ротации секций.
+  # Если не указан: <имя_конфига>.state.json рядом с конфигом. '$' - каталог конфига
+  # state_file: '$/sitemap.state.json'
+
+  # Значения по умолчанию для секций (любая секция может переопределить):
+  leading_zero: 0          # ширина паддинга номера файла нулями (0 = без нулей)
+  offset: 0                # SQL OFFSET
+  limit: 0                 # максимум строк на секцию (0 = без ограничения)
+  starting_suffix: 1       # первый номер файла секции
+  refresh_interval: 0      # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
+
 # [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Настройки подключения к БД.
 # Нужна, только если есть секции с source: sql
 database:
@@ -70,6 +81,12 @@ sections:
     enabled: 1
     source: 'sql'
     radical: 'articles'
+    filename_mask: 'articles-%s'   # без расширения: .xml/.xml.gz добавляется само
+    leading_zero: 2                # -> articles-00, articles-01, ...
+    offset: 0
+    limit: 20000
+    starting_suffix: 0
+    refresh_interval: '24h'        # перегенерировать не чаще раза в сутки
     sql_count_request: 'SELECT COUNT(id) AS cnt FROM articles WHERE actual = 1'
     sql_count_value: 'cnt'
     # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически
@@ -80,12 +97,34 @@ sections:
     url_priority: '0.5'
     url_changefreq: 'daily'
 
+  # --- актуальные (сегодняшние) статьи, частая ротация ---
+  articles_today:
+    enabled: 1
+    source: 'sql'
+    radical: 'articles_today'
+    filename_mask: 'articles-today-%s'
+    leading_zero: 2
+    offset: 0
+    limit: 1000
+    starting_suffix: 0
+    refresh_interval: '10m'
+    sql_count_request: "SELECT COUNT(id) AS cnt FROM articles WHERE date_add >= CURDATE()"
+    sql_count_value: 'cnt'
+    sql_data_request: "SELECT id, lastmod FROM articles WHERE date_add >= CURDATE() ORDER BY id"
+    sql_data_id: 'id'
+    sql_data_lastmod: 'lastmod'
+    url_location: 'articles/%s/'
+    url_priority: '0.8'
+    url_changefreq: 'hourly'
+
   # --- данные из текстового файла ---
   countries:
     enabled: 1
     source: 'file'
     radical: 'countries'
     filename: '$/countries.txt'   # '$' означает каталог файла конфигурации
+    filename_mask: 'countries-%s'
+    refresh_interval: '7d'
     url_location: 'countries/%s/'
     url_priority: '0.5'
     url_changefreq: 'weekly'
