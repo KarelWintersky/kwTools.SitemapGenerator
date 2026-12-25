@@ -44,6 +44,9 @@ final class Section
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $raw
+     */
     public static function fromArray(string $name, array $raw): self
     {
         $siteHref = $raw['site_href'] ?? $raw['sitehref'] ?? null;

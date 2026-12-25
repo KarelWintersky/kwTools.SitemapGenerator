@@ -14,6 +14,9 @@ use Throwable;
 
 final class Command
 {
+    /**
+     * @param array<int, string> $argv
+     */
     public static function run(array $argv): int
     {
         if (PHP_SAPI !== 'cli') {

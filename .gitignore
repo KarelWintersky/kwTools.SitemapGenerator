@@ -28,3 +28,7 @@ production/*.ini
 /sitemapgenerator.phar
 /production/
 /Dockerfile.builder.tmp
+
+# test and static analysis cache
+/.phpunit.cache/
+/.phpunit.result.cache

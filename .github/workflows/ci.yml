@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, xmlwriter, zlib, pdo_sqlite
+          tools: composer
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Validate composer.json
+        run: composer validate --no-check-publish
+
+      - name: Lint
+        run: composer lint
+
+      - name: Static analysis
+        run: composer phpstan
+
+      - name: Tests
+        run: composer test
+
+  phar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xmlwriter, zlib
+          tools: composer
+
+      - name: Install production dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      - name: Build PHAR
+        run: |
+          curl -LsS https://github.com/box-project/box/releases/download/4.7.0/box.phar -o /tmp/box.phar
+          php /tmp/box.phar compile --config build_phar.json
+
+      - name: Smoke test PHAR
+        run: |
+          php sitemapgenerator.phar --help > /dev/null
+          test -f sitemapgenerator.phar

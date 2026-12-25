@@ -24,6 +24,9 @@ final class DatabaseSettings
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $raw
+     */
     public static function fromArray(array $raw): self
     {
         return new self(

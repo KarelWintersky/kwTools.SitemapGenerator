@@ -1,3 +1,18 @@
+kwsitemapgenerator (2.99.5) stable; urgency=medium
+
+  * [+] PHP 8.2+: рефакторинг на классы с PSR-4, сборка PHAR через humbug/box
+  * [+] YAML-конфигурация (symfony/yaml) с валидацией секций, SQL/file/root-источники
+  * [+] SQL-провайдер с чанками, паузами sleep_between_chunks и прогрессом
+  * [+] CLI: --config, --sections, --verbose, --help; ошибки в stderr и корректные коды возврата
+  * [+] опциональный log_file с таймстампами и уровнями, атомарная запись sitemap-файлов и индекса
+  * [+] защита от параллельных запусков (lock), очистка устаревших файлов, проверка gzip/IO/дат lastmod
+  * [+] URL-кодирование loc, нормализация путей file-секций и двойных слэшей, защита от пустого индекса
+  * [+] PHPUnit-тесты (42 теста, 105 проверок), PHPStan level 6, composer-скрипты, CI PHP 8.2/8.4 и PHAR
+  * [+] зафиксирован composer.lock, обновлён symfony/yaml до безопасной версии, PDO-расширения в suggest
+  * [*] обновлён debian/control (php-zlib, recommends драйверов БД), включён check-requirements в PHAR
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Fri, 25 Dec 2026 17:59:14 +0300
+
 kwsitemapgenerator (2.3.0) stable; urgency=medium
 
   * [+] Добавлена обработка глобальных (секционно-переопределяемых) опций `sleep_between_sections` и `sleep_between_chunks`

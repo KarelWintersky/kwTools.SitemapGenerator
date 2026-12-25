@@ -33,6 +33,9 @@ final class GlobalSettings
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $raw
+     */
     public static function fromArray(array $raw): self
     {
         $includeRootPage = $raw['include_root_page'] ?? 0;

@@ -3,7 +3,7 @@
     "description": "Arris Sitemap Generator - configurable XML sitemaps generator",
     "type": "project",
     "license": "MIT",
-    "version": "2.99.4",
+    "version": "2.99.5",
     "authors": [
         {
             "name": "Karel Wintersky",
@@ -19,7 +19,7 @@
         "ext-zlib": "*",
         "karelwintersky/arris.database": "^2.5",
         "karelwintersky/arris.toolkit.cli-console": "^1.4",
-        "symfony/yaml": "^7.3"
+        "symfony/yaml": "^7.4.23"
     },
     "config": {
         "optimize-autoloader": true,
@@ -30,10 +30,27 @@
             "Arris\\SitemapGenerator\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Arris\\SitemapGenerator\\Tests\\": "tests/"
+        }
+    },
     "bin": [
         "bin/sitemapgenerator"
     ],
     "require-dev": {
-        "humbug/box": "^4.7"
+        "humbug/box": "^4.7",
+        "phpunit/phpunit": "^11.5",
+        "phpstan/phpstan": "^2.1"
+    },
+    "suggest": {
+        "ext-pdo_mysql": "Required for MySQL database sources",
+        "ext-pdo_pgsql": "Required for PostgreSQL database sources",
+        "ext-pdo_sqlite": "Required for SQLite database sources"
+    },
+    "scripts": {
+        "test": "phpunit",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=512M",
+        "lint": "find src bin tests -name '*.php' -print0 | xargs -0 -n1 php -l"
     }
 }

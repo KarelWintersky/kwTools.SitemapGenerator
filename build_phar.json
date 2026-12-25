@@ -9,7 +9,7 @@
     "output": "sitemapgenerator.phar",
     "force-autodiscovery": true,
 
-    "check-requirements": false,
+    "check-requirements": true,
 
     "finder": [
         {

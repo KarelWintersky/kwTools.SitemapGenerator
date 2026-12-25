@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.99.4 (refactored, в разработке под 3.*)
+Version 2.99.5 (refactored, в разработке под 3.*)
 
 # Установка
 
@@ -21,6 +21,17 @@ make phar        # сборка sitemapgenerator.phar
 sudo make install
 sitemapgenerator --help
 ```
+
+## Разработка и тесты
+
+```
+composer install
+composer lint      # проверка синтаксиса
+composer phpstan   # статический анализ
+composer test      # PHPUnit-тесты
+```
+
+CI (GitHub Actions) прогоняет линтер, PHPStan, тесты и сборку PHAR на PHP 8.2 и 8.4.
 
 ## Из DEB-пакета
 
@@ -101,7 +112,7 @@ global_settings:
   sleep_between_sections: 0             # пауза (мс) между секциями
   sleep_between_chunks: 0               # пауза (мс) между чанками SQL-выборки
   locale: 'en'                          ; локаль сообщений: 'en' или 'ru'
-  log_file: '/var/log/sitemapgenerator.log' ; необязательный файл журнала (timestamp, уровень, сообщение)
+  log_file: '/var/log/sitemapgenerator.log' # необязательный файл журнала (timestamp, уровень, сообщение)
 ```
 
 ## Секция настроек подключения к БД
