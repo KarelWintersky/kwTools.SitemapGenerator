@@ -6,6 +6,7 @@ namespace Arris\SitemapGenerator\Sitemap\Provider;
 
 use Arris\Database\Connector;
 use Arris\SitemapGenerator\Config\Section;
+use Arris\SitemapGenerator\Exception\ConfigException;
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
 use Arris\SitemapGenerator\Output\Messenger;
 use Generator;
@@ -19,39 +20,86 @@ final class SqlProvider implements DataProviderInterface
         private readonly int $sleepBetweenChunks,
         private readonly ?Messenger $messenger = null,
     ) {
+        if ($this->limitUrls <= 0) {
+            throw new SitemapGeneratorException("limit_urls must be positive, got {$this->limitUrls}");
+        }
     }
 
     public function yieldUrls(): Generator
     {
         $raw = $this->section->raw;
 
-        $statement = $this->connector->query($raw['sql_count_request']);
+        $countRequest = $this->normalizeQuery($raw['sql_count_request']);
+        $dataRequest = $this->normalizeQuery($raw['sql_data_request']);
+
+        if (!preg_match('/\border\s+by\b/i', $dataRequest)) {
+            throw new ConfigException(
+                "Section [{$this->section->name}]: 'sql_data_request' must contain an ORDER BY clause"
+            );
+        }
+
+        if (preg_match('/\blimit\b/i', $dataRequest)) {
+            throw new ConfigException(
+                "Section [{$this->section->name}]: 'sql_data_request' must not contain LIMIT"
+            );
+        }
+
+        $statement = $this->connector->query($countRequest);
+        if ($statement === false) {
+            throw new SitemapGeneratorException("Section [{$this->section->name}]: count query failed");
+        }
+
         $row = $statement->fetch();
-        $urlCount = (int)($row[$raw['sql_count_value']] ?? 0);
+        if (!is_array($row) || !array_key_exists($raw['sql_count_value'], $row)) {
+            throw new SitemapGeneratorException(
+                "Section [{$this->section->name}]: count query result has no column '{$raw['sql_count_value']}'"
+            );
+        }
+        $urlCount = (int)$row[$raw['sql_count_value']];
 
-        $chunksCount = (int)ceil($urlCount / $this->limitUrls);
-
-        if ($chunksCount === 0) {
+        if ($urlCount <= 0) {
             return;
         }
 
+        $chunksCount = (int)ceil($urlCount / $this->limitUrls);
         $offset = 0;
         $chunkStart = microtime(true);
 
         for ($i = 0; $i < $chunksCount; $i++) {
-            $query = $raw['sql_data_request'] . " LIMIT {$this->limitUrls} OFFSET {$offset}";
-            $rows = $this->connector->query($query)->fetchAll();
+            $query = $dataRequest . " LIMIT {$this->limitUrls} OFFSET {$offset}";
+            $dataStatement = $this->connector->query($query);
+            if ($dataStatement === false) {
+                throw new SitemapGeneratorException("Section [{$this->section->name}]: data query failed");
+            }
 
             $count = 0;
-            foreach ($rows as $rowData) {
-                $id = $rowData[$raw['sql_data_id']] ?? null;
+            while (($rowData = $dataStatement->fetch()) !== false) {
+                if (!is_array($rowData)) {
+                    throw new SitemapGeneratorException(
+                        "Section [{$this->section->name}]: unexpected row format from data query"
+                    );
+                }
+
+                if (!array_key_exists($raw['sql_data_id'], $rowData)) {
+                    throw new SitemapGeneratorException(
+                        "Section [{$this->section->name}]: data query result has no column '{$raw['sql_data_id']}'"
+                    );
+                }
+                $id = $rowData[$raw['sql_data_id']];
                 if ($id === null) {
                     continue;
                 }
 
-                $lastmod = ($raw['sql_data_lastmod'] === 'NOW()')
-                    ? null
-                    : ($rowData[$raw['sql_data_lastmod']] ?? null);
+                if ($raw['sql_data_lastmod'] === 'NOW()') {
+                    $lastmod = null;
+                } else {
+                    if (!array_key_exists($raw['sql_data_lastmod'], $rowData)) {
+                        throw new SitemapGeneratorException(
+                            "Section [{$this->section->name}]: data query result has no column '{$raw['sql_data_lastmod']}'"
+                        );
+                    }
+                    $lastmod = $rowData[$raw['sql_data_lastmod']];
+                }
 
                 yield [sprintf($raw['url_location'], $id), $lastmod];
                 $count++;
@@ -76,5 +124,11 @@ final class SqlProvider implements DataProviderInterface
 
             $chunkStart = microtime(true);
         }
+    }
+
+    private function normalizeQuery(string $sql): string
+    {
+        $sql = trim($sql);
+        return rtrim(rtrim($sql, ';'));
     }
 }
