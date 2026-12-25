@@ -8,6 +8,7 @@ use Arris\SitemapGenerator\Config\Config;
 use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Database\ConnectionFactory;
 use Arris\SitemapGenerator\Exception\ConfigException;
+use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
 use Arris\SitemapGenerator\Output\Messenger;
 use Arris\SitemapGenerator\Sitemap\Provider\DataProviderInterface;
 use Arris\SitemapGenerator\Sitemap\Provider\FileProvider;
@@ -34,28 +35,110 @@ final class Generator
 
     public function generate(): void
     {
-        $startTime = microtime(true);
-        $global = $this->config->global;
+        $lock = $this->acquireLock();
 
-        $this->messenger->info("<strong>Generating sitemap</strong>");
+        try {
+            $startTime = microtime(true);
 
-        $sections = $this->selectSections();
+            $this->messenger->info("<strong>Generating sitemap</strong>");
 
-        $this->connectIfNeeded($sections);
+            $sections = $this->selectSections();
 
-        $indexOfSitemapFiles = [];
+            $this->connectIfNeeded($sections);
 
-        foreach ($sections as $section) {
-            $this->processSection($section, $indexOfSitemapFiles);
+            $indexOfSitemapFiles = [];
+
+            foreach ($sections as $section) {
+                $this->processSection($section, $indexOfSitemapFiles);
+            }
+
+            if ($indexOfSitemapFiles === []) {
+                $this->messenger->warning('No sitemap URLs generated; sitemap index is left unchanged.');
+            } else {
+                $this->writeSitemapIndex($indexOfSitemapFiles);
+                $this->cleanupStaleFiles($sections, $indexOfSitemapFiles);
+            }
+
+            $this->messenger->info("<strong>Finished.</strong>");
+            $this->messenger->info('Total spent time:  <strong>' . round(microtime(true) - $startTime, 2) . '</strong> seconds.');
+            $this->messenger->info('Peak memory usage: <strong>' . (memory_get_peak_usage(true) >> 10) . '</strong> Kbytes.');
+        } finally {
+            $this->connector = null;
+            $this->releaseLock($lock);
+        }
+    }
+
+    /**
+     * Не даёт двум процессам одновременно перезаписывать один и тот же набор sitemap-файлов.
+     *
+     * @return resource
+     */
+    private function acquireLock()
+    {
+        $lockPath = rtrim(sys_get_temp_dir(), '/\\')
+            . '/sitemapgenerator-' . md5($this->config->global->sitemapsMainindex) . '.lock';
+
+        $handle = @fopen($lockPath, 'c');
+        if ($handle === false) {
+            throw new SitemapGeneratorException("Cannot open lock file: {$lockPath}");
         }
 
-        $this->writeSitemapIndex($indexOfSitemapFiles);
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            throw new SitemapGeneratorException(
+                'Another sitemap generator process is already running for this configuration.'
+            );
+        }
 
-        $this->connector = null;
+        return $handle;
+    }
 
-        $this->messenger->info("<strong>Finished.</strong>");
-        $this->messenger->info('Total spent time:  <strong>' . round(microtime(true) - $startTime, 2) . '</strong> seconds.');
-        $this->messenger->info('Peak memory usage: <strong>' . (memory_get_peak_usage(true) >> 10) . '</strong> Kbytes.');
+    /**
+     * @param resource $handle
+     */
+    private function releaseLock($handle): void
+    {
+        if (is_resource($handle)) {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Удаляет устаревшие файлы sitemap обработанных секций, которых нет в новом индексе.
+     *
+     * @param array<int, Section> $sections
+     * @param array<int, string>  $generatedFiles
+     */
+    private function cleanupStaleFiles(array $sections, array $generatedFiles): void
+    {
+        $global = $this->config->global;
+        $generatedFiles = array_flip($generatedFiles);
+
+        foreach ($sections as $section) {
+            $storageDir = rtrim($section->sitemapsStorage ?? $global->sitemapsStorage, '/\\');
+            $pattern = '/^' . preg_quote($section->radical . $global->sitemapsFilenameSeparator, '/')
+                . '\d+\.xml(?:\.gz)?$/';
+
+            $entries = @scandir($storageDir);
+            if ($entries === false) {
+                continue;
+            }
+
+            foreach ($entries as $entry) {
+                if (!preg_match($pattern, $entry)) {
+                    continue;
+                }
+                if (isset($generatedFiles[$entry])) {
+                    continue;
+                }
+                $path = $storageDir . DIRECTORY_SEPARATOR . $entry;
+                if (is_file($path)) {
+                    @unlink($path);
+                    $this->messenger->info("Removed stale sitemap file: {$entry}");
+                }
+            }
+        }
     }
 
     /**
@@ -145,7 +228,7 @@ final class Generator
             separator: $global->sitemapsFilenameSeparator,
             priority: $section->urlPriority,
             changefreq: $section->urlChangefreq,
-            useGzip: ($section->useGzip ?? true) && $global->useGzip,
+            useGzip: $section->useGzip ?? $global->useGzip,
             maxSize: $global->limitBytes,
             maxLinks: $global->limitUrls,
             dateFormatType: $global->dateFormatType,

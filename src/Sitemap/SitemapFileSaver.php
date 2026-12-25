@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Arris\SitemapGenerator\Sitemap;
 
+use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
+use Arris\SitemapGenerator\Io\AtomicFile;
 use XMLWriter;
 
 final class SitemapFileSaver
 {
     public const SCHEMA = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
-    private ?XMLWriter $xmlw = null;
+    private const XML_HEADER = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        . '<urlset xmlns="' . self::SCHEMA . "\">\n";
+    private const XML_FOOTER = "</urlset>\n";
 
     private string $storagePath;
     private string $domain;
@@ -28,6 +32,7 @@ final class SitemapFileSaver
     private int $currentFileNumber = 0;
     private int $currentFileLinksCount = 0;
 
+    private bool $isOpen = false;
     private string $buffer = '';
     private int $bufferSize = 0;
 
@@ -58,6 +63,13 @@ final class SitemapFileSaver
         int $maxLinks = 50000,
         string $dateFormatType = 'iso8601',
     ) {
+        if ($maxSize <= 0) {
+            throw new SitemapGeneratorException("limit_bytes must be positive, got {$maxSize}");
+        }
+        if ($maxLinks <= 0) {
+            throw new SitemapGeneratorException("limit_urls must be positive, got {$maxLinks}");
+        }
+
         $this->storagePath = rtrim($storagePath, '/\\') . '/';
         $this->domain = $domain;
         $this->name = $name;
@@ -78,33 +90,22 @@ final class SitemapFileSaver
      */
     public function push(string $location, int|string|null $lastmod = null): void
     {
-        if (!$this->xmlw instanceof XMLWriter) {
+        if (!$this->isOpen) {
             $this->start();
         }
 
-        if ($this->bufferSize >= $this->maxBufferSize || $this->currentFileLinksCount >= $this->maxLinksCount) {
+        $fragment = $this->buildUrlElement($location, $lastmod);
+
+        if ($this->currentFileLinksCount > 0 && (
+            $this->currentFileLinksCount >= $this->maxLinksCount
+            || $this->bufferSize + strlen($fragment) + strlen(self::XML_FOOTER) > $this->maxBufferSize
+        )) {
             $this->stop();
             $this->start();
         }
 
         $this->currentFileLinksCount++;
-
-        $this->xmlw->startElement('url');
-        $this->xmlw->writeElement('loc', $this->domain . $location);
-
-        $this->xmlw->writeElement('lastmod', self::formatDate($lastmod ?? time(), $this->dateFormat));
-
-        if ($this->defaultChangefreq !== null) {
-            $this->xmlw->writeElement('changefreq', $this->defaultChangefreq);
-        }
-
-        if ($this->defaultPriority !== null) {
-            $this->xmlw->writeElement('priority', (string)$this->defaultPriority);
-        }
-
-        $this->xmlw->endElement();
-
-        $this->buffer .= $this->xmlw->flush(true);
+        $this->buffer .= $fragment;
         $this->bufferSize = strlen($this->buffer);
     }
 
@@ -113,50 +114,46 @@ final class SitemapFileSaver
      */
     public function start(): void
     {
-        $this->xmlw = new XMLWriter();
-        $this->xmlw->openMemory();
-        $this->xmlw->startDocument('1.0', 'UTF-8');
-        $this->xmlw->setIndent(true);
-        $this->xmlw->startElement('urlset');
-        $this->xmlw->writeAttribute('xmlns', self::SCHEMA);
+        AtomicFile::ensureDirectory($this->storagePath);
 
-        $this->buffer = $this->xmlw->flush(true);
+        $this->buffer = self::XML_HEADER;
         $this->bufferSize = strlen($this->buffer);
-
+        $this->isOpen = true;
         $this->currentFileNumber++;
         $this->currentFileLinksCount = 0;
     }
 
     /**
-     * Завершает текущий файл, пишет его на диск и добавляет в индекс.
+     * Завершает текущий файл, атомарно пишет его на диск и добавляет в индекс.
      */
     public function stop(): void
     {
-        if (!$this->xmlw instanceof XMLWriter) {
-            $this->start();
+        if (!$this->isOpen) {
+            return;
         }
 
-        $this->xmlw->fullEndElement();
-        $this->xmlw->endDocument();
-        $this->buffer .= $this->xmlw->flush(true);
-        $this->bufferSize = strlen($this->buffer);
+        $this->buffer .= self::XML_FOOTER;
 
         $filename = $this->name . $this->separator . $this->currentFileNumber;
 
         if ($this->useGzip) {
             $filename .= '.xml.gz';
-            $buffer = gzencode($this->buffer, 9);
+            $payload = gzencode($this->buffer, 9);
+            if ($payload === false) {
+                throw new SitemapGeneratorException("gzip compression failed for sitemap `{$filename}`");
+            }
         } else {
             $filename .= '.xml';
-            $buffer = $this->buffer;
+            $payload = $this->buffer;
         }
 
-        file_put_contents($this->storagePath . $filename, $buffer);
+        AtomicFile::write($this->storagePath . $filename, $payload);
 
         $this->filesIndex[] = $filename;
         $this->currentFileLinksCount = 0;
-
-        $this->xmlw = null;
+        $this->buffer = '';
+        $this->bufferSize = 0;
+        $this->isOpen = false;
     }
 
     /**
@@ -175,9 +172,51 @@ final class SitemapFileSaver
     public static function formatDate(int|string $date, string $format = 'Y-m-d'): string
     {
         if (is_int($date) || ctype_digit((string)$date)) {
-            return date($format, (int)$date);
+            $timestamp = (int)$date;
+        } else {
+            $timestamp = strtotime($date);
+            if ($timestamp === false) {
+                throw new SitemapGeneratorException("Invalid date value: '{$date}'");
+            }
         }
 
-        return date($format, strtotime($date));
+        return date($format, $timestamp);
+    }
+
+    private function buildUrlElement(string $location, int|string|null $lastmod): string
+    {
+        $w = new XMLWriter();
+        $w->openMemory();
+        $w->setIndent(false);
+        $w->startElement('url');
+        $w->writeElement('loc', $this->domain . self::encodeLocation($location));
+        $w->writeElement('lastmod', self::formatDate($lastmod ?? time(), $this->dateFormat));
+
+        if ($this->defaultChangefreq !== null) {
+            $w->writeElement('changefreq', $this->defaultChangefreq);
+        }
+
+        if ($this->defaultPriority !== null) {
+            $w->writeElement('priority', (string)$this->defaultPriority);
+        }
+
+        $w->endElement();
+
+        return '  ' . $w->flush(true) . "\n";
+    }
+
+    /**
+     * Кодирует недопустимые в URL символы (пробелы, кириллица и т.п.),
+     * не трогая уже закодированные последовательности `%XX` и разделители URL.
+     */
+    private static function encodeLocation(string $location): string
+    {
+        $encoded = preg_replace_callback(
+            '/[^A-Za-z0-9\-._~:\/?#\[\]@!$&\'()*+,;=%]/u',
+            static fn(array $m): string => rawurlencode($m[0]),
+            $location
+        );
+
+        return $encoded ?? $location;
     }
 }

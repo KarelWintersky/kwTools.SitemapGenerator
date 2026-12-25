@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arris\SitemapGenerator\Sitemap;
 
+use Arris\SitemapGenerator\Io\AtomicFile;
 use XMLWriter;
 
 final class SitemapIndexWriter
@@ -25,7 +26,7 @@ final class SitemapIndexWriter
         $format = ($dateFormatType === 'iso8601') ? 'c' : 'Y-m-d';
 
         $indexWriter = new XMLWriter();
-        $indexWriter->openURI($fsIndexLocation);
+        $indexWriter->openMemory();
         $indexWriter->startDocument('1.0', 'UTF-8');
         $indexWriter->setIndent(true);
         $indexWriter->startElement('sitemapindex');
@@ -41,6 +42,6 @@ final class SitemapIndexWriter
         $indexWriter->fullEndElement();
         $indexWriter->endDocument();
 
-        unset($indexWriter);
+        AtomicFile::write($fsIndexLocation, $indexWriter->flush(true));
     }
 }
