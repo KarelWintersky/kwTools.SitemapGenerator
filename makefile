@@ -28,13 +28,12 @@ install:	##@system Install sitemap generator to /usr/local/bin, required sudo
 	@install -m 0755 $(FILE_PHAR) $(VAR_ROOT)/sitemapgenerator
 	@echo "Installed: $(VAR_ROOT)/sitemapgenerator"
 
-build:		##@build Build project to DEB Package
+build:		##@build Build unsigned DEB Package
 	@echo 'Building project to DEB-package'
-	export DEBFULLNAME="Karel Wintersky" && export DEBEMAIL="karel.wintersky@yandex.ru" && dpkg-buildpackage -rfakeroot --build=binary --sign-key=5B880AAEA75CA9F4AC7FB42281C5D6EECDF77864
-
-build_unsigned: ##@build_unsigned Build unsigned DEB Package (for AJUR Repository)
-	@echo 'Building DEB-package for AJUR Repository'
 	dpkg-buildpackage -rfakeroot --build=binary --no-sign
+
+build_unsigned: ##@build_unsigned Build unsigned DEB Package (alias for build)
+	@$(MAKE) build
 
 build_seed:
 	@echo Building SEED SQL file for tests

@@ -1,5 +1,3 @@
-0. Конечно нужен GPG-key
-
 1. Для выпуска новой версии:
 
 `dch -M -v N.N`
@@ -29,13 +27,12 @@ make build
 Commit, push.
 
 5. Publish release
- 
-Publish release via github interface, attach .DEB file from /production directory
 
-or push DEB file to repository: `dput -u XXX kwsitemapgenerator_VERSION_amd64.chang```
-git co
 ```
-es`
+dput -u wintersky ../kwsitemapgenerator_VERSION_amd64.changes
+```
+
+или опубликовать .deb через GitHub releases.
 
 ----------------
 

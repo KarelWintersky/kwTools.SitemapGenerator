@@ -1,3 +1,11 @@
+kwsitemapgenerator (2.100.4) stable; urgency=medium
+
+  * [*] убрана GPG-подпись из make build (сборка пакета без --sign-key/--no-sign)
+  * [*] удалён публичный GPG-ключ karel.wintersky@gmail.com.gpg.key из проекта
+  * [*] обновлена инструкция README-BUILD (публикация через dput/GitHub releases)
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Fri, 25 Dec 2026 21:00:00 +0300
+
 kwsitemapgenerator (2.100.3) stable; urgency=medium
 
   * [*] build_phar.sh: сборка PHAR без apt-get в Docker (multi-stage composer), зависимости готовятся на хосте
