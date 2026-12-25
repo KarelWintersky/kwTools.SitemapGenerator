@@ -8,7 +8,7 @@ Vcs-Git: https://github.com/KarelWintersky/kwTools.SitemapGenerator
 
 Package: kwsitemapgenerator
 Architecture: all
-Depends: php-cli (>= 8.2), php-mbstring, php-pdo, php-xml, php-zlib
+Depends: php-cli (>= 8.2), php-mbstring, php-pdo, php-xml
 Recommends: php-mysql | php-pgsql | php-sqlite3
 Description: kwTools SitemapGenerator
  Configurable XML sitemaps generator for arbitrary websites.
