@@ -11,8 +11,8 @@ interface DataProviderInterface
     /**
      * Итерирует URL-ы секции.
      *
-     * @return Generator<int, array{0: string, 1: int|string|null}, void, void>
-     *         пары [location, lastmod]; lastmod === null означает текущее время
+     * @return Generator<int, array{0: string, 1: int|string|null, 2?: string|null, 3?: float|null}, void, void>
+     *         [location, lastmod, changefreq?, priority?], где lastmod === null означает текущее время
      */
     public function yieldUrls(): Generator;
 }
