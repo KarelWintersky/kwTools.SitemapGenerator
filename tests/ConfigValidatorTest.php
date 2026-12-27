@@ -44,6 +44,27 @@ final class ConfigValidatorTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    #[DataProvider('invalidCsvOptions')]
+    public function testInvalidCsvOptionsAreRejected(array $options, string $message): void
+    {
+        $section = $options + ['source' => 'csv', 'csv_data_id' => 'slug'];
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage($message);
+        (new ConfigValidator())->validate($this->baseConfig($section));
+    }
+
+    public static function invalidCsvOptions(): array
+    {
+        return [
+            [['filename' => ''], 'filename'],
+            [['csv_data_id' => ' '], 'csv_data_id'],
+            [['csv_data_priority' => 0.5], 'csv_data_priority'],
+            [['csv_delimiter' => '||'], 'csv_delimiter'],
+            [['csv_enclosure' => ''], 'csv_enclosure'],
+            [['csv_enclosure' => ','], 'must differ'],
+        ];
+    }
+
     public function testNewOptionsAreOptionalAndParsed(): void
     {
         $dir = $this->createTempDir();
