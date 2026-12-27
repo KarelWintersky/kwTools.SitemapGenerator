@@ -10,6 +10,7 @@ use Arris\SitemapGenerator\Database\ConnectionFactory;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
 use Arris\SitemapGenerator\Output\Messenger;
+use Arris\SitemapGenerator\Sitemap\Provider\CsvProvider;
 use Arris\SitemapGenerator\Sitemap\Provider\DataProviderInterface;
 use Arris\SitemapGenerator\Sitemap\Provider\FileProvider;
 use Arris\SitemapGenerator\Sitemap\Provider\RootProvider;
@@ -490,7 +491,7 @@ final class Generator
         if ($this->config->database === null) {
             throw new ConfigException(
                 "Config has SQL sections but 'database' section is missing. "
-                . 'Add [database] section or use file/root sources.'
+                . 'Add [database] section or use file/csv/root sources.'
             );
         }
 
@@ -510,7 +511,7 @@ final class Generator
             domain: $section->siteHref ?? $global->sitehref,
             name: $section->radical,
             separator: $global->sitemapsFilenameSeparator,
-            priority: $section->urlPriority,
+            priority: $section->source === Section::SOURCE_CSV ? $section->urlPriority : ($section->urlPriority ?: null),
             changefreq: $section->urlChangefreq,
             useGzip: $section->useGzip ?? $global->useGzip,
             maxSize: $global->limitBytes,
@@ -525,8 +526,8 @@ final class Generator
 
         $count = 0;
         $start = microtime(true);
-        foreach ($provider->yieldUrls() as [$location, $lastmod]) {
-            $saver->push($location, $lastmod);
+        foreach ($provider->yieldUrls() as $url) {
+            $saver->push(...$url);
             $count++;
         }
 
@@ -566,6 +567,7 @@ final class Generator
                 offset: $this->effectiveOffset($section),
                 limit: $this->effectiveLimit($section),
             ),
+            Section::SOURCE_CSV => new CsvProvider($section, $this->config->configDir),
             Section::SOURCE_FILE => new FileProvider($section, $this->config->configDir),
             Section::SOURCE_ROOT => new RootProvider(),
             default => throw new ConfigException(
