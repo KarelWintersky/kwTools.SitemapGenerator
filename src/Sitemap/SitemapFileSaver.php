@@ -46,8 +46,8 @@ final class SitemapFileSaver
      * @param string $domain      домен с финальным слэшем
      * @param string $name        корень имени файлов карты (обычно имя секции)
      * @param string $separator   разделитель между корнем имени и номером файла
-     * @param float  $priority    приоритет ссылок по умолчанию
-     * @param string $changefreq  частота обновления по умолчанию
+     * @param float|null $priority    приоритет ссылок по умолчанию
+     * @param string|null $changefreq  частота обновления по умолчанию
      * @param bool   $useGzip     использовать ли gzip-сжатие
      * @param int    $maxSize     максимальный размер файла в байтах
      * @param int    $maxLinks    максимальное количество ссылок в файле
@@ -61,8 +61,8 @@ final class SitemapFileSaver
         string $domain,
         string $name,
         string $separator = '-',
-        float $priority = 0.5,
-        string $changefreq = 'never',
+        ?float $priority = 0.5,
+        ?string $changefreq = 'never',
         bool $useGzip = true,
         int $maxSize = 50000000,
         int $maxLinks = 50000,
@@ -94,7 +94,7 @@ final class SitemapFileSaver
         $this->filenameMask = $filenameMask;
         $this->leadingZero = $leadingZero;
         $this->currentFileNumber = $startingSuffix - 1;
-        $this->defaultPriority = $priority ? $priority : null;
+        $this->defaultPriority = $priority;
         $this->defaultChangefreq = $changefreq ? $changefreq : null;
         $this->useGzip = $useGzip;
         $this->maxBufferSize = $maxSize;
@@ -105,16 +105,27 @@ final class SitemapFileSaver
     /**
      * Добавляет ссылку в sitemap.
      *
-     * @param string        $location локейшен от корня сайта (без домена)
+     * @param string          $location путь от корня сайта (без домена)
      * @param int|string|null $lastmod  unix-таймштамп, строковая дата или null (=> текущее время)
+     * @param string|null     $changefreq частота обновления, null берёт значение секции
+     * @param float|null      $priority приоритет, null берёт значение секции
      */
-    public function push(string $location, int|string|null $lastmod = null): void
-    {
+    public function push(
+        string $location,
+        int|string|null $lastmod = null,
+        ?string $changefreq = null,
+        ?float $priority = null,
+    ): void {
         if (!$this->isOpen) {
             $this->start();
         }
 
-        $fragment = $this->buildUrlElement($location, $lastmod);
+        $fragment = $this->buildUrlElement(
+            $location,
+            $lastmod,
+            $changefreq ?? $this->defaultChangefreq,
+            $priority ?? $this->defaultPriority,
+        );
 
         if ($this->currentFileLinksCount > 0 && (
             $this->currentFileLinksCount >= $this->maxLinksCount
@@ -208,8 +219,12 @@ final class SitemapFileSaver
         return date($format, $timestamp);
     }
 
-    private function buildUrlElement(string $location, int|string|null $lastmod): string
-    {
+    private function buildUrlElement(
+        string $location,
+        int|string|null $lastmod,
+        ?string $changefreq,
+        ?float $priority,
+    ): string {
         $w = new XMLWriter();
         $w->openMemory();
         $w->setIndent(false);
@@ -217,12 +232,14 @@ final class SitemapFileSaver
         $w->writeElement('loc', $this->domain . self::encodeLocation($location));
         $w->writeElement('lastmod', self::formatDate($lastmod ?? time(), $this->dateFormat));
 
-        if ($this->defaultChangefreq !== null) {
-            $w->writeElement('changefreq', $this->defaultChangefreq);
+        if ($changefreq !== null) {
+            $w->writeElement('changefreq', $changefreq);
         }
 
-        if ($this->defaultPriority !== null) {
-            $w->writeElement('priority', (string)$this->defaultPriority);
+        if ($priority !== null) {
+            // Тип xsd:decimal не допускает экспоненциальную запись.
+            $decimal = rtrim(rtrim(sprintf('%.14F', $priority), '0'), '.');
+            $w->writeElement('priority', $decimal);
         }
 
         $w->endElement();
