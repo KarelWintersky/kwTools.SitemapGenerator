@@ -77,6 +77,59 @@ YAML;
         self::assertFileDoesNotExist($out . '/pages-2.xml.gz');
     }
 
+    public function testCsvMetadataOverridesAndFallbacks(): void
+    {
+        $dir = $this->createTempDir();
+        file_put_contents($dir . '/pages.csv', "slug;date;freq;weight\nfirst;2024-03-01;daily;0\nsecond;;;\nthird;;;0.00001\n");
+        $path = $dir . '/config.yaml';
+        file_put_contents($path, <<<YAML
+global_settings:
+  sitehref: 'http://example.test/'
+  sitemaps_href: 'http://example.test/sitemaps/'
+  sitemaps_storage: '{$dir}/out/'
+  sitemaps_mainindex: '\$sitemap.xml'
+  use_gzip: false
+  date_format_type: 'YMD'
+sections:
+  pages:
+    source: csv
+    filename: '\$/pages.csv'
+    csv_delimiter: ';'
+    csv_data_id: slug
+    csv_data_lastmod: date
+    csv_data_changefreq: freq
+    csv_data_priority: weight
+    url_location: 'pages/%s/'
+    url_changefreq: weekly
+    url_priority: 0.7
+  other:
+    source: csv
+    filename: pages.csv
+    csv_delimiter: ';'
+    csv_data_id: slug
+    url_location: 'other/%s/'
+YAML);
+
+        $today = date('Y-m-d');
+        (new Generator(ConfigLoader::load($path), new Messenger(false)))->generate();
+
+        $dom = new DOMDocument();
+        self::assertTrue($dom->load($dir . '/out/pages-1.xml'));
+        self::assertSame('http://example.test/pages/first/', $dom->getElementsByTagName('loc')->item(0)?->textContent);
+        self::assertSame('2024-03-01', $dom->getElementsByTagName('lastmod')->item(0)?->textContent);
+        self::assertContains($dom->getElementsByTagName('lastmod')->item(1)?->textContent, [$today, date('Y-m-d')]);
+        self::assertSame('daily', $dom->getElementsByTagName('changefreq')->item(0)?->textContent);
+        self::assertSame('0', $dom->getElementsByTagName('priority')->item(0)?->textContent);
+        self::assertSame('weekly', $dom->getElementsByTagName('changefreq')->item(1)?->textContent);
+        self::assertSame('0.7', $dom->getElementsByTagName('priority')->item(1)?->textContent);
+        self::assertSame('0.00001', $dom->getElementsByTagName('priority')->item(2)?->textContent);
+
+        self::assertTrue($dom->load($dir . '/out/other-1.xml'));
+        self::assertSame(3, $dom->getElementsByTagName('url')->length);
+        self::assertSame(0, $dom->getElementsByTagName('priority')->length);
+        self::assertSame(0, $dom->getElementsByTagName('changefreq')->length);
+    }
+
     public function testSectionCanEnableGzipWhenGlobalDisabled(): void
     {
         $dir = $this->createTempDir();
