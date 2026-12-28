@@ -34,7 +34,7 @@ final class SitemapIndexWriter
 
         foreach ($files as $filename) {
             $indexWriter->startElement('sitemap');
-            $indexWriter->writeElement('loc', $wwwLocation . $filename);
+            SitemapFileSaver::writeLocation($indexWriter, $wwwLocation . $filename);
             $indexWriter->writeElement('lastmod', SitemapFileSaver::formatDate($lastmod, $format));
             $indexWriter->endElement();
         }

@@ -230,6 +230,27 @@ final class SitemapFileSaver
         return $this->filesMetadata;
     }
 
+    /**
+     * XMLWriter экранирует остальные спецсимволы, но оставляет апострофы
+     * в тексте элемента. Протокол Sitemap требует &apos; и для них.
+     */
+    public static function writeLocation(XMLWriter $writer, string $location): void
+    {
+        if (!str_contains($location, "'")) {
+            $writer->writeElement('loc', $location);
+            return;
+        }
+
+        $writer->startElement('loc');
+        foreach (explode("'", $location) as $i => $part) {
+            if ($i > 0) {
+                $writer->writeRaw('&apos;');
+            }
+            $writer->text($part);
+        }
+        $writer->endElement();
+    }
+
     public static function normalizeDateFormat(string $dateFormat): string
     {
         return $dateFormat === 'iso8601' ? 'c' : $dateFormat;
@@ -258,7 +279,7 @@ final class SitemapFileSaver
         $w->openMemory();
         $w->setIndent(false);
         $w->startElement('url');
-        $w->writeElement('loc', $this->domain . self::encodeLocation($location));
+        self::writeLocation($w, $this->domain . self::encodeLocation($location));
         $w->writeElement('lastmod', self::formatDate($lastmod ?? time(), $this->dateFormat));
 
         if ($this->defaultChangefreq !== null) {

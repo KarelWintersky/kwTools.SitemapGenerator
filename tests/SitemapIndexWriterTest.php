@@ -49,6 +49,22 @@ final class SitemapIndexWriterTest extends TestCase
         self::assertSame([], array_values($leftovers));
     }
 
+    public function testEscapesXmlEntitiesInSitemapLocation(): void
+    {
+        $path = $this->createTempDir() . '/sitemap.xml';
+        SitemapIndexWriter::write('http://example.test/', $path, ["news&events'26.xml"]);
+
+        $xml = (string)file_get_contents($path);
+        self::assertStringContainsString('news&amp;events&apos;26.xml', $xml);
+
+        $dom = new DOMDocument();
+        self::assertTrue($dom->loadXML($xml));
+        self::assertSame(
+            "http://example.test/news&events'26.xml",
+            $dom->getElementsByTagName('loc')->item(0)?->textContent
+        );
+    }
+
     public function testInvalidDateThrows(): void
     {
         $dir = $this->createTempDir();

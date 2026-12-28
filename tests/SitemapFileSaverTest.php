@@ -92,6 +92,24 @@ final class SitemapFileSaverTest extends TestCase
         );
     }
 
+    public function testEscapesXmlEntitiesAfterUrlEncoding(): void
+    {
+        $dir = $this->createTempDir();
+        $saver = new SitemapFileSaver($dir, 'http://example.test/', 'pages', useGzip: false);
+        $saver->push("O'Neil?q=<test>&lang=%27");
+        $saver->stop();
+
+        $xml = (string)file_get_contents($dir . '/pages-1.xml');
+        self::assertStringContainsString('O&apos;Neil?q=%3Ctest%3E&amp;lang=%27', $xml);
+
+        $dom = new DOMDocument();
+        self::assertTrue($dom->loadXML($xml));
+        self::assertSame(
+            "http://example.test/O'Neil?q=%3Ctest%3E&lang=%27",
+            $dom->getElementsByTagName('loc')->item(0)?->textContent
+        );
+    }
+
     public function testInvalidDateThrows(): void
     {
         $dir = $this->createTempDir();
