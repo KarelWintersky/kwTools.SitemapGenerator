@@ -406,11 +406,97 @@ final class ConfigValidatorTest extends TestCase
 
     public function testInvalidSqlFetchModeIsRejected(): void
     {
-        $config = $this->baseConfig();
-        $config['global_settings']['sql_fetch_mode'] = 'magic';
+        $config = $this->baseConfig([], [
+            'database' => [
+                'driver' => 'sqlite',
+                'hostname' => '/tmp/test.sqlite',
+                'sql_fetch_mode' => 'magic',
+            ],
+        ]);
 
         $this->expectException(ConfigException::class);
-        $this->expectExceptionMessage("must be one of: auto, stream, chunks");
+        $this->expectExceptionMessage("Option 'database.sql_fetch_mode' must be one of: auto, stream, chunks");
         (new ConfigValidator())->validate($config);
+    }
+
+    public function testGlobalSqlFetchModeIsIgnored(): void
+    {
+        $config = $this->baseConfig([], [
+            'global_settings' => ['sql_fetch_mode' => 'chunks'],
+            'database' => [
+                'driver' => 'sqlite',
+                'hostname' => '/tmp/test.sqlite',
+            ],
+        ]);
+        $config['sections'] = [
+            'articles' => [
+                'source' => 'sql',
+                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'sql_data_id' => 'id',
+                'sql_data_lastmod' => 'cdate',
+                'url_location' => 'articles/%s/',
+            ],
+        ];
+
+        // Глобальный sql_fetch_mode игнорируется: database.sql_fetch_mode = auto -> stream,
+        // поэтому count-поля не обязательны (если бы применился global chunks, была бы ошибка)
+        (new ConfigValidator())->validate($config);
+        $this->addToAssertionCount(1);
+    }
+
+    public function testDatabaseChunksModeRequiresCountAndSectionCanOverride(): void
+    {
+        $config = $this->baseConfig([], [
+            'database' => [
+                'driver' => 'sqlite',
+                'hostname' => '/tmp/test.sqlite',
+                'sql_fetch_mode' => 'chunks',
+            ],
+        ]);
+        $baseSection = [
+            'source' => 'sql',
+            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+            'sql_data_id' => 'id',
+            'sql_data_lastmod' => 'cdate',
+            'url_location' => 'articles/%s/',
+        ];
+
+        // database chunks + секция без override → count обязателен
+        $config['sections'] = ['articles' => $baseSection];
+        try {
+            (new ConfigValidator())->validate($config);
+            self::fail('Expected ConfigException for chunks without count');
+        } catch (ConfigException $e) {
+            self::assertStringContainsString("missing 'sql_count_request'", $e->getMessage());
+        }
+
+        // database chunks, но секция перекрыла на stream → count не нужен
+        $config['sections'] = ['articles' => $baseSection + ['sql_fetch_mode' => 'stream']];
+        (new ConfigValidator())->validate($config);
+
+        // database stream, но секция перекрыла на chunks → count обязателен
+        $config['database']['sql_fetch_mode'] = 'stream';
+        $config['sections'] = ['articles' => $baseSection + ['sql_fetch_mode' => 'chunks']];
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("missing 'sql_count_request'");
+        (new ConfigValidator())->validate($config);
+    }
+
+    public function testDatabaseSqlFetchModeIsParsed(): void
+    {
+        $dir = $this->createTempDir();
+        $config = $this->baseConfig([], [
+            'database' => [
+                'driver' => 'sqlite',
+                'hostname' => '/tmp/test.sqlite',
+                'sql_fetch_mode' => 'stream',
+            ],
+        ]);
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, \Symfony\Component\Yaml\Yaml::dump($config, 10));
+
+        $loaded = ConfigLoader::load($configPath);
+
+        self::assertSame('stream', $loaded->database?->sqlFetchMode);
     }
 }

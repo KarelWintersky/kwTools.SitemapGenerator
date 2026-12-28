@@ -62,9 +62,6 @@ global_settings:
   starting_suffix: 1       # первый номер файла секции
   refresh_interval: 0      # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
 
-  # Режим SQL-выборки: auto (stream для mysql/sqlite, chunks для pgsql) | stream | chunks
-  # sql_fetch_mode: 'auto'
-
 # [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Настройки подключения к БД.
 # Нужна, только если есть секции с source: sql
 database:
@@ -76,6 +73,9 @@ database:
   port: 3306
   charset: 'utf8mb4'
   charset_collate: 'utf8mb4_unicode_ci'
+  # Режим SQL-выборки: auto (stream для mysql/sqlite, chunks для pgsql) | stream | chunks
+  # Перекрывается в конкретной секции: sections.<name>.sql_fetch_mode
+  sql_fetch_mode: 'auto'
 
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Секции сайтмапы. Ключ каждой секции - её имя.
 sections:

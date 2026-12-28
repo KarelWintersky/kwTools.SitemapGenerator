@@ -30,7 +30,7 @@ final class ConfigValidator
             throw new ConfigException("Missing required section 'sections'");
         }
 
-        $globalFetchMode = (string)($raw['global_settings']['sql_fetch_mode'] ?? GlobalSettings::DEFAULT_SQL_FETCH_MODE);
+        $databaseFetchMode = (string)($raw['database']['sql_fetch_mode'] ?? DatabaseSettings::DEFAULT_SQL_FETCH_MODE);
         $driver = (string)($raw['database']['driver'] ?? DatabaseSettings::DEFAULT_DRIVER);
         $hasEnabledSqlSection = false;
 
@@ -39,7 +39,7 @@ final class ConfigValidator
                 throw new ConfigException("Section '{$name}' must be a mapping");
             }
             $name = (string)$name;
-            $this->validateSection($name, $section, $globalFetchMode, $driver);
+            $this->validateSection($name, $section, $databaseFetchMode, $driver);
 
             if ($this->isEnabled($section) && ($section['source'] ?? null) === Section::SOURCE_SQL) {
                 $hasEnabledSqlSection = true;
@@ -114,10 +114,6 @@ final class ConfigValidator
             throw new ConfigException("Option 'state_file' must be a non-empty string");
         }
 
-        if (isset($global['sql_fetch_mode'])) {
-            $this->validateSqlFetchMode($global['sql_fetch_mode'], 'global_settings.sql_fetch_mode');
-        }
-
         $this->validateNumericOptions($global, 'global_settings');
     }
 
@@ -174,12 +170,16 @@ final class ConfigValidator
         if (isset($database['port']) && !is_numeric($database['port'])) {
             throw new ConfigException("Option 'database.port' must be numeric");
         }
+
+        if (isset($database['sql_fetch_mode'])) {
+            $this->validateSqlFetchMode($database['sql_fetch_mode'], 'database.sql_fetch_mode');
+        }
     }
 
     /**
      * @param array<string, mixed> $section
      */
-    private function validateSection(string $name, array $section, string $globalFetchMode, string $driver): void
+    private function validateSection(string $name, array $section, string $databaseFetchMode, string $driver): void
     {
         if (!$this->isEnabled($section)) {
             return;
@@ -252,7 +252,7 @@ final class ConfigValidator
         $this->validateNumericOptions($section, "Section '{$name}'");
 
         match ($source) {
-            Section::SOURCE_SQL => $this->validateSqlSection($name, $section, $globalFetchMode, $driver),
+            Section::SOURCE_SQL => $this->validateSqlSection($name, $section, $databaseFetchMode, $driver),
             Section::SOURCE_FILE => $this->validateFileSection($name, $section),
             default => null,
         };
@@ -261,7 +261,7 @@ final class ConfigValidator
     /**
      * @param array<string, mixed> $section
      */
-    private function validateSqlSection(string $name, array $section, string $globalFetchMode, string $driver): void
+    private function validateSqlSection(string $name, array $section, string $databaseFetchMode, string $driver): void
     {
         foreach (['sql_data_request', 'sql_data_id', 'sql_data_lastmod'] as $key) {
             if (!isset($section[$key]) || !is_string($section[$key]) || trim($section[$key]) === '') {
@@ -269,7 +269,7 @@ final class ConfigValidator
             }
         }
 
-        $mode = isset($section['sql_fetch_mode']) ? (string)$section['sql_fetch_mode'] : $globalFetchMode;
+        $mode = isset($section['sql_fetch_mode']) ? (string)$section['sql_fetch_mode'] : $databaseFetchMode;
         if ($mode === 'auto') {
             $mode = $driver === 'pgsql' ? 'chunks' : 'stream';
         }

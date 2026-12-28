@@ -17,7 +17,6 @@ final class GlobalSettings
     public const DEFAULT_LIMIT = 0;
     public const DEFAULT_STARTING_SUFFIX = 1;
     public const DEFAULT_REFRESH_INTERVAL = 0;
-    public const DEFAULT_SQL_FETCH_MODE = 'auto';
 
     public function __construct(
         public readonly string $sitehref,
@@ -42,7 +41,6 @@ final class GlobalSettings
         public readonly int $limit,
         public readonly int $startingSuffix,
         public readonly int $refreshInterval,
-        public readonly string $sqlFetchMode,
     ) {
     }
 
@@ -90,7 +88,6 @@ final class GlobalSettings
             limit: (int)($raw['limit'] ?? self::DEFAULT_LIMIT),
             startingSuffix: (int)($raw['starting_suffix'] ?? self::DEFAULT_STARTING_SUFFIX),
             refreshInterval: $refreshInterval,
-            sqlFetchMode: (string)($raw['sql_fetch_mode'] ?? self::DEFAULT_SQL_FETCH_MODE),
         );
     }
 

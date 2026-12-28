@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.102.0 (refactored, в разработке под 3.*)
+Version 2.103.0 (refactored, в разработке под 3.*)
 
 # Установка
 
@@ -131,7 +131,6 @@ global_settings:
   limit: 0                              # максимум строк на секцию (0 = без ограничения)
   starting_suffix: 1                    # первый номер файла секции (по умолчанию 1)
   refresh_interval: 0                   # период ротации секций (0 = генерировать каждый запуск)
-  sql_fetch_mode: 'auto'                # режим SQL-выборки: auto | stream | chunks (по умолчанию auto)
 ```
 
 `refresh_interval` принимает секунды или строку вида `10m`, `24h`, `7d`, `1w`, а также комбинации `1h30m`. Значение `0` (по умолчанию) означает «генерировать при каждом запуске» — поведение полностью совместимо с версиями 2.99.x.
@@ -150,6 +149,7 @@ database:
   port: 3306
   charset: 'utf8mb4'
   charset_collate: 'utf8mb4_unicode_ci'
+  sql_fetch_mode: 'auto'     # auto | stream | chunks (по умолчанию auto)
 ```
 
 ## Секции сайтмапа
@@ -172,9 +172,9 @@ sections:
 
 #### Режим SQL-выборки (`sql_fetch_mode`)
 
-Опция задаётся глобально или в секции:
+Опция задаётся в секции `database` или переопределяется в конкретной секции `sections.<name>.sql_fetch_mode` (в `global_settings` она не используется):
 
-- `auto` (по умолчанию) — `stream` для MySQL и SQLite, `chunks` для PostgreSQL;
+- `auto` (по умолчанию, если не задано в секции или в `database`) — `stream` для MySQL и SQLite, `chunks` для PostgreSQL;
 - `stream` — один потоковый запрос без `COUNT(*)` и без `LIMIT/OFFSET`-чанков; для MySQL PDO переключается в unbuffered-режим, строки читаются по одной и сразу уходят в XML-буфер. Нагрузка на сервер снижается: выборка сортируется один раз, нет повторных OFFSET-сканов, нет count-запроса, а TCP backpressure естественно притормаживает сервер без `sleep`. Размер файла sitemap по-прежнему определяется `limit_urls`/`limit_bytes`; прогресс и `sleep_between_chunks` считаются каждые `limit_urls` строк;
 - `chunks` — прежний режим с `sql_count_request`/`sql_count_value` и чанками `LIMIT/OFFSET`.
 
@@ -220,7 +220,7 @@ sections:
 - `filename_mask` - маска имени файла с ровно одним `%s` и без расширения (например `articles-%s`); `.xml`/`.xml.gz` добавляется автоматически. По умолчанию `<radical><separator>%s`.
 - `leading_zero` - ширина паддинга номера файла нулями (int, 0..10, по умолчанию 0).
 - `offset` / `limit` - срез строк для выборки SQL-секции (`limit: 0` — без ограничения; в `stream` применяется один раз к потоку).
-- `sql_fetch_mode` - `auto` | `stream` | `chunks` (см. «Режим SQL-выборки»).
+- `sql_fetch_mode` - `auto` | `stream` | `chunks`; перекрывает `database.sql_fetch_mode` (см. «Режим SQL-выборки»).
 - `starting_suffix` - первый номер файла секции (по умолчанию 1; при нескольких файлах номера идут подряд).
 - `refresh_interval` - минимальный интервал между успешными генерациями секции (см. «Инкрементальная генерация»).
 - `enabled` - признак обработки секции.

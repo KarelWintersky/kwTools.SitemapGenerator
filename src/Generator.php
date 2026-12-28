@@ -209,7 +209,10 @@ final class Generator
 
     private function effectiveSqlFetchMode(Section $section): string
     {
-        $mode = $section->sqlFetchMode ?? $this->config->global->sqlFetchMode;
+        $mode = $section->sqlFetchMode
+            ?? ($this->config->database !== null
+                ? $this->config->database->sqlFetchMode
+                : DatabaseSettings::DEFAULT_SQL_FETCH_MODE);
         if ($mode !== 'auto') {
             return $mode;
         }

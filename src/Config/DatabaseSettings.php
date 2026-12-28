@@ -11,6 +11,7 @@ final class DatabaseSettings
     public const DEFAULT_PORT = 3306;
     public const DEFAULT_CHARSET = 'utf8mb4';
     public const DEFAULT_CHARSET_COLLATE = 'utf8mb4_unicode_ci';
+    public const DEFAULT_SQL_FETCH_MODE = 'auto';
 
     public function __construct(
         public readonly string $driver,
@@ -21,6 +22,7 @@ final class DatabaseSettings
         public readonly string $database,
         public readonly string $charset,
         public readonly string $charsetCollate,
+        public readonly string $sqlFetchMode = self::DEFAULT_SQL_FETCH_MODE,
     ) {
     }
 
@@ -38,6 +40,7 @@ final class DatabaseSettings
             database: (string)($raw['database'] ?? ''),
             charset: (string)($raw['charset'] ?? self::DEFAULT_CHARSET),
             charsetCollate: (string)($raw['charset_collate'] ?? self::DEFAULT_CHARSET_COLLATE),
+            sqlFetchMode: (string)($raw['sql_fetch_mode'] ?? self::DEFAULT_SQL_FETCH_MODE),
         );
     }
 }

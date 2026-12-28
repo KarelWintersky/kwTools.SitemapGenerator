@@ -1,3 +1,12 @@
+kwsitemapgenerator (2.103.0) stable; urgency=medium
+
+  * [*] sql_fetch_mode перенесён в database.sql_fetch_mode; секционный override сохранён
+  * [*] global_settings.sql_fetch_mode не используется; дефолт — auto по драйверу БД
+  * [*] --validate --verbose показывает эффективный SQL-режим и его источник
+  * [*] обновлены README, пример конфига и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Mon, 28 Dec 2026 15:00:00 +0300
+
 kwsitemapgenerator (2.102.0) stable; urgency=medium
 
   * [+] ключ --validate: проверка конфига и файловых путей без генерации, БД и изменения state

@@ -7,6 +7,7 @@ namespace Arris\SitemapGenerator\Cli;
 use Arris\SitemapGenerator\Config\Config;
 use Arris\SitemapGenerator\Config\ConfigLoader;
 use Arris\SitemapGenerator\Config\ConfigPreflight;
+use Arris\SitemapGenerator\Config\DatabaseSettings;
 use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Generator;
 use Arris\SitemapGenerator\Output\Messenger;
@@ -184,7 +185,16 @@ final class Command
         CLIConsole::say('State file: ' . $global->stateFile);
         CLIConsole::say('Storage: ' . $global->sitemapsStorage);
         CLIConsole::say('Main index: ' . $global->sitemapsMainindex);
-        CLIConsole::say('SQL fetch mode: ' . $global->sqlFetchMode);
+        $databaseFetchMode = $config->database !== null
+            ? $config->database->sqlFetchMode
+            : DatabaseSettings::DEFAULT_SQL_FETCH_MODE;
+        $databaseDriver = $config->database !== null
+            ? $config->database->driver
+            : DatabaseSettings::DEFAULT_DRIVER;
+        CLIConsole::say(
+            'Database sql_fetch_mode: ' . $databaseFetchMode
+            . ($config->database !== null ? ' (database)' : ' (default)')
+        );
         CLIConsole::say(
             sprintf(
                 'Defaults: offset=%d, limit=%d, leading_zero=%d, starting_suffix=%d, refresh_interval=%d',
@@ -197,9 +207,24 @@ final class Command
         );
 
         foreach ($config->sections as $section) {
+            if ($section->sqlFetchMode !== null) {
+                $mode = $section->sqlFetchMode;
+                $modeSource = 'section';
+            } elseif ($config->database !== null) {
+                $mode = $config->database->sqlFetchMode;
+                $modeSource = 'database';
+            } else {
+                $mode = DatabaseSettings::DEFAULT_SQL_FETCH_MODE;
+                $modeSource = 'default';
+            }
+            if ($mode === 'auto') {
+                $resolved = $databaseDriver === 'pgsql' ? 'chunks' : 'stream';
+                $mode = "auto->{$resolved}";
+            }
+
             CLIConsole::say(
                 sprintf(
-                    "  [%s] source=%s enabled=%s offset=%d limit=%d leading_zero=%d starting_suffix=%d refresh_interval=%d",
+                    "  [%s] source=%s enabled=%s offset=%d limit=%d leading_zero=%d starting_suffix=%d refresh_interval=%d sql_fetch_mode=%s (%s)",
                     $section->name,
                     $section->source,
                     $section->enabled ? '1' : '0',
@@ -207,7 +232,9 @@ final class Command
                     $section->limit ?? $global->limit,
                     $section->leadingZero ?? $global->leadingZero,
                     $section->startingSuffix ?? $global->startingSuffix,
-                    $section->refreshInterval ?? $global->refreshInterval
+                    $section->refreshInterval ?? $global->refreshInterval,
+                    $mode,
+                    $modeSource
                 )
             );
         }
