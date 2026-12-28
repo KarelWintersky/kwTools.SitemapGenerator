@@ -30,6 +30,7 @@ final class Section
      * @param int|null             $limit        максимум строк за генерацию (0 = без лимита)
      * @param int|null             $startingSuffix первый номер файла секции
      * @param int|null             $refreshInterval период ротации в секундах
+     * @param string|null          $sqlFetchMode режим SQL-выборки: auto | stream | chunks
      * @param array<string, mixed> $raw         оригинальная секция конфига
      */
     public function __construct(
@@ -53,6 +54,7 @@ final class Section
         public readonly ?int $limit = null,
         public readonly ?int $startingSuffix = null,
         public readonly ?int $refreshInterval = null,
+        public readonly ?string $sqlFetchMode = null,
     ) {
     }
 
@@ -86,6 +88,7 @@ final class Section
             refreshInterval: isset($raw['refresh_interval'])
                 ? Duration::parse($raw['refresh_interval'], "Section '{$name}'.refresh_interval")
                 : null,
+            sqlFetchMode: isset($raw['sql_fetch_mode']) ? (string)$raw['sql_fetch_mode'] : null,
         );
     }
 }

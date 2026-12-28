@@ -11,6 +11,7 @@ final class ConfigValidator
     private const SOURCES = [Section::SOURCE_SQL, Section::SOURCE_FILE, Section::SOURCE_ROOT];
     private const CHANGEFREQS = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
     private const DB_DRIVERS = ['mysql', 'pgsql', 'sqlite'];
+    private const SQL_FETCH_MODES = ['auto', 'stream', 'chunks'];
     private const MAX_URLS_PER_FILE = 50000;
     private const MAX_BYTES_PER_FILE = 52428800;
 
@@ -29,6 +30,8 @@ final class ConfigValidator
             throw new ConfigException("Missing required section 'sections'");
         }
 
+        $globalFetchMode = (string)($raw['global_settings']['sql_fetch_mode'] ?? GlobalSettings::DEFAULT_SQL_FETCH_MODE);
+        $driver = (string)($raw['database']['driver'] ?? DatabaseSettings::DEFAULT_DRIVER);
         $hasEnabledSqlSection = false;
 
         foreach ($raw['sections'] as $name => $section) {
@@ -36,7 +39,7 @@ final class ConfigValidator
                 throw new ConfigException("Section '{$name}' must be a mapping");
             }
             $name = (string)$name;
-            $this->validateSection($name, $section);
+            $this->validateSection($name, $section, $globalFetchMode, $driver);
 
             if ($this->isEnabled($section) && ($section['source'] ?? null) === Section::SOURCE_SQL) {
                 $hasEnabledSqlSection = true;
@@ -111,6 +114,10 @@ final class ConfigValidator
             throw new ConfigException("Option 'state_file' must be a non-empty string");
         }
 
+        if (isset($global['sql_fetch_mode'])) {
+            $this->validateSqlFetchMode($global['sql_fetch_mode'], 'global_settings.sql_fetch_mode');
+        }
+
         $this->validateNumericOptions($global, 'global_settings');
     }
 
@@ -172,7 +179,7 @@ final class ConfigValidator
     /**
      * @param array<string, mixed> $section
      */
-    private function validateSection(string $name, array $section): void
+    private function validateSection(string $name, array $section, string $globalFetchMode, string $driver): void
     {
         if (!$this->isEnabled($section)) {
             return;
@@ -238,10 +245,14 @@ final class ConfigValidator
             }
         }
 
+        if (isset($section['sql_fetch_mode'])) {
+            $this->validateSqlFetchMode($section['sql_fetch_mode'], "Section '{$name}'.sql_fetch_mode");
+        }
+
         $this->validateNumericOptions($section, "Section '{$name}'");
 
         match ($source) {
-            Section::SOURCE_SQL => $this->validateSqlSection($name, $section),
+            Section::SOURCE_SQL => $this->validateSqlSection($name, $section, $globalFetchMode, $driver),
             Section::SOURCE_FILE => $this->validateFileSection($name, $section),
             default => null,
         };
@@ -250,11 +261,24 @@ final class ConfigValidator
     /**
      * @param array<string, mixed> $section
      */
-    private function validateSqlSection(string $name, array $section): void
+    private function validateSqlSection(string $name, array $section, string $globalFetchMode, string $driver): void
     {
-        foreach (['sql_count_request', 'sql_count_value', 'sql_data_request', 'sql_data_id', 'sql_data_lastmod'] as $key) {
+        foreach (['sql_data_request', 'sql_data_id', 'sql_data_lastmod'] as $key) {
             if (!isset($section[$key]) || !is_string($section[$key]) || trim($section[$key]) === '') {
                 throw new ConfigException("Section '{$name}': missing '{$key}'");
+            }
+        }
+
+        $mode = isset($section['sql_fetch_mode']) ? (string)$section['sql_fetch_mode'] : $globalFetchMode;
+        if ($mode === 'auto') {
+            $mode = $driver === 'pgsql' ? 'chunks' : 'stream';
+        }
+
+        if ($mode === 'chunks') {
+            foreach (['sql_count_request', 'sql_count_value'] as $key) {
+                if (!isset($section[$key]) || !is_string($section[$key]) || trim($section[$key]) === '') {
+                    throw new ConfigException("Section '{$name}': missing '{$key}' (required for sql_fetch_mode=chunks)");
+                }
             }
         }
 
@@ -267,6 +291,15 @@ final class ConfigValidator
         if (preg_match('/\blimit\b/i', $section['sql_data_request'])) {
             throw new ConfigException(
                 "Section '{$name}': 'sql_data_request' must not contain LIMIT (it is added automatically)"
+            );
+        }
+    }
+
+    private function validateSqlFetchMode(mixed $value, string $option): void
+    {
+        if (!is_string($value) || !in_array($value, self::SQL_FETCH_MODES, true)) {
+            throw new ConfigException(
+                "Option '{$option}' must be one of: " . implode(', ', self::SQL_FETCH_MODES)
             );
         }
     }

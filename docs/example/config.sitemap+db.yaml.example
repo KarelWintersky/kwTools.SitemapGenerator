@@ -1,4 +1,4 @@
-# Пример конфигурации Sitemap Generator 2.100.x (YAML)
+# Пример конфигурации Sitemap Generator 2.101.x (YAML)
 
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Глобальные настройки
 global_settings:
@@ -62,6 +62,9 @@ global_settings:
   starting_suffix: 1       # первый номер файла секции
   refresh_interval: 0      # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
 
+  # Режим SQL-выборки: auto (stream для mysql/sqlite, chunks для pgsql) | stream | chunks
+  # sql_fetch_mode: 'auto'
+
 # [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Настройки подключения к БД.
 # Нужна, только если есть секции с source: sql
 database:
@@ -87,8 +90,7 @@ sections:
     limit: 20000
     starting_suffix: 0
     refresh_interval: '24h'        # перегенерировать не чаще раза в сутки
-    sql_count_request: 'SELECT COUNT(id) AS cnt FROM articles WHERE actual = 1'
-    sql_count_value: 'cnt'
+    # sql_count_request/sql_count_value нужны только для sql_fetch_mode: chunks
     # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически
     sql_data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'
     sql_data_id: 'id'
@@ -108,8 +110,6 @@ sections:
     limit: 1000
     starting_suffix: 0
     refresh_interval: '10m'
-    sql_count_request: "SELECT COUNT(id) AS cnt FROM articles WHERE date_add >= CURDATE()"
-    sql_count_value: 'cnt'
     sql_data_request: "SELECT id, lastmod FROM articles WHERE date_add >= CURDATE() ORDER BY id"
     sql_data_id: 'id'
     sql_data_lastmod: 'lastmod'

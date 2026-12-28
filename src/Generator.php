@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arris\SitemapGenerator;
 
 use Arris\SitemapGenerator\Config\Config;
+use Arris\SitemapGenerator\Config\DatabaseSettings;
 use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Database\ConnectionFactory;
 use Arris\SitemapGenerator\Exception\ConfigException;
@@ -204,6 +205,19 @@ final class Generator
     private function effectiveRefreshInterval(Section $section): int
     {
         return $section->refreshInterval ?? $this->config->global->refreshInterval;
+    }
+
+    private function effectiveSqlFetchMode(Section $section): string
+    {
+        $mode = $section->sqlFetchMode ?? $this->config->global->sqlFetchMode;
+        if ($mode !== 'auto') {
+            return $mode;
+        }
+
+        $driver = $this->config->database !== null
+            ? $this->config->database->driver
+            : DatabaseSettings::DEFAULT_DRIVER;
+        return $driver === 'pgsql' ? SqlProvider::FETCH_MODE_CHUNKS : SqlProvider::FETCH_MODE_STREAM;
     }
 
     private function effectiveStorageDir(Section $section): string
@@ -565,6 +579,7 @@ final class Generator
                 messenger: $this->messenger,
                 offset: $this->effectiveOffset($section),
                 limit: $this->effectiveLimit($section),
+                fetchMode: $this->effectiveSqlFetchMode($section),
             ),
             Section::SOURCE_FILE => new FileProvider($section, $this->config->configDir),
             Section::SOURCE_ROOT => new RootProvider(),

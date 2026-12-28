@@ -202,4 +202,104 @@ final class SqlProviderTest extends TestCase
             ['articles/3/', '2024-03-04 00:00:00'],
         ], $urls);
     }
+
+    public function testStreamModeDoesNotRunCountQuery(): void
+    {
+        $section = Section::fromArray('articles', [
+            'source' => 'sql',
+            'sql_count_request' => 'SELECT * FROM nonexistent_table',
+            'sql_count_value' => 'cnt',
+            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+            'sql_data_id' => 'id',
+            'sql_data_lastmod' => 'cdate',
+            'url_location' => 'articles/%s/',
+        ]);
+
+        $provider = new SqlProvider($this->connector(), $section, 10, 0, null, 0, 0, SqlProvider::FETCH_MODE_STREAM);
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertCount(3, $urls);
+    }
+
+    public function testStreamModeWorksWithoutCountOptions(): void
+    {
+        $section = Section::fromArray('articles', [
+            'source' => 'sql',
+            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+            'sql_data_id' => 'id',
+            'sql_data_lastmod' => 'cdate',
+            'url_location' => 'articles/%s/',
+        ]);
+
+        $provider = new SqlProvider($this->connector(), $section, 10, 0);
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertCount(3, $urls);
+    }
+
+    public function testChunksModeStillWorks(): void
+    {
+        $provider = new SqlProvider(
+            $this->connector(),
+            $this->section(),
+            2,
+            0,
+            null,
+            0,
+            0,
+            SqlProvider::FETCH_MODE_CHUNKS
+        );
+
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertSame([
+            ['articles/1/', '2024-01-01 12:00:00'],
+            ['articles/2/', '2024-02-03 15:30:00'],
+            ['articles/3/', '2024-03-04 00:00:00'],
+        ], $urls);
+    }
+
+    public function testChunksModeOffsetAndLimit(): void
+    {
+        $provider = new SqlProvider(
+            $this->connector(),
+            $this->section(),
+            2,
+            0,
+            null,
+            1,
+            1,
+            SqlProvider::FETCH_MODE_CHUNKS
+        );
+
+        $urls = iterator_to_array($provider->yieldUrls());
+
+        self::assertSame([['articles/2/', '2024-02-03 15:30:00']], $urls);
+    }
+
+    public function testChunksModeMissingCountOptionsThrows(): void
+    {
+        $section = Section::fromArray('articles', [
+            'source' => 'sql',
+            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+            'sql_data_id' => 'id',
+            'sql_data_lastmod' => 'cdate',
+            'url_location' => 'articles/%s/',
+        ]);
+
+        $provider = new SqlProvider(
+            $this->connector(),
+            $section,
+            10,
+            0,
+            null,
+            0,
+            0,
+            SqlProvider::FETCH_MODE_CHUNKS
+        );
+
+        $this->expectException(SitemapGeneratorException::class);
+        $this->expectExceptionMessage("missing required option 'sql_count_request'");
+        iterator_to_array($provider->yieldUrls());
+    }
 }

@@ -307,4 +307,110 @@ final class ConfigValidatorTest extends TestCase
             ],
         ];
     }
+
+    public function testSqlStreamModeAllowsMissingCountOptions(): void
+    {
+        $config = $this->baseConfig([], [
+            'database' => [
+                'driver' => 'sqlite',
+                'hostname' => '/tmp/test.sqlite',
+            ],
+        ]);
+        $config['sections'] = [
+            'articles' => [
+                'source' => 'sql',
+                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'sql_data_id' => 'id',
+                'sql_data_lastmod' => 'cdate',
+                'url_location' => 'articles/%s/',
+            ],
+        ];
+
+        (new ConfigValidator())->validate($config);
+        $this->addToAssertionCount(1);
+    }
+
+    public function testSqlChunksModeRequiresCountOptions(): void
+    {
+        $config = $this->baseConfig([], [
+            'database' => [
+                'driver' => 'sqlite',
+                'hostname' => '/tmp/test.sqlite',
+            ],
+        ]);
+        $config['sections'] = [
+            'articles' => [
+                'source' => 'sql',
+                'sql_fetch_mode' => 'chunks',
+                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'sql_data_id' => 'id',
+                'sql_data_lastmod' => 'cdate',
+                'url_location' => 'articles/%s/',
+            ],
+        ];
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("missing 'sql_count_request'");
+        (new ConfigValidator())->validate($config);
+    }
+
+    public function testSqlChunksModeWithCountOptionsIsValid(): void
+    {
+        $config = $this->baseConfig([], [
+            'database' => [
+                'driver' => 'sqlite',
+                'hostname' => '/tmp/test.sqlite',
+            ],
+        ]);
+        $config['sections'] = [
+            'articles' => [
+                'source' => 'sql',
+                'sql_fetch_mode' => 'chunks',
+                'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM articles',
+                'sql_count_value' => 'cnt',
+                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'sql_data_id' => 'id',
+                'sql_data_lastmod' => 'cdate',
+                'url_location' => 'articles/%s/',
+            ],
+        ];
+
+        (new ConfigValidator())->validate($config);
+        $this->addToAssertionCount(1);
+    }
+
+    public function testPgSqlAutoResolvesToChunksAndRequiresCountOptions(): void
+    {
+        $config = $this->baseConfig([], [
+            'database' => [
+                'driver' => 'pgsql',
+                'hostname' => 'localhost',
+                'database' => 'example',
+                'username' => 'user',
+            ],
+        ]);
+        $config['sections'] = [
+            'articles' => [
+                'source' => 'sql',
+                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'sql_data_id' => 'id',
+                'sql_data_lastmod' => 'cdate',
+                'url_location' => 'articles/%s/',
+            ],
+        ];
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("missing 'sql_count_request'");
+        (new ConfigValidator())->validate($config);
+    }
+
+    public function testInvalidSqlFetchModeIsRejected(): void
+    {
+        $config = $this->baseConfig();
+        $config['global_settings']['sql_fetch_mode'] = 'magic';
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("must be one of: auto, stream, chunks");
+        (new ConfigValidator())->validate($config);
+    }
 }

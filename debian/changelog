@@ -1,3 +1,13 @@
+kwsitemapgenerator (2.101.0) stable; urgency=medium
+
+  * [+] sql_fetch_mode: потоковая SQL-выборка (stream) одним unbuffered-запросом по одной строке, без COUNT и OFFSET-чанков
+  * [+] auto по умолчанию: stream для mysql/sqlite, chunks для pgsql; прежний chunks-режим сохранён
+  * [+] sql_count_request/sql_count_value обязательны только для chunks, в stream необязательны и не выполняются
+  * [*] прогресс и sleep_between_chunks в stream-режиме считаются по limit_urls
+  * [*] обновлены README и пример конфигурации
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Mon, 28 Dec 2026 12:00:00 +0300
+
 kwsitemapgenerator (2.100.5) stable; urgency=medium
 
   * [*] убрана несуществующая зависимость php-zlib (zlib встроен в php-cli)
