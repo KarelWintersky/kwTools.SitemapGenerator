@@ -38,7 +38,7 @@ final class Command
         $hasExample = self::hasExampleOption($argv);
 
         if ($hasExample && !$hasHelp) {
-            fwrite(STDOUT, ExampleScheme::render());
+            fwrite(STDOUT, ExampleScheme::render() . PHP_EOL . PHP_EOL);
             return 0;
         }
 

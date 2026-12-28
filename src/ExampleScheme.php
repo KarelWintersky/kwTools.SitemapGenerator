@@ -69,11 +69,11 @@ global:
   # state_file: '$/.sitemap.state.json'
 
   # Значения по умолчанию для секций (секция может переопределить):
-  leading_zero: {{LEADING_ZERO}}
-  offset: {{OFFSET}}
-  limit: {{LIMIT}}
-  starting_suffix: {{STARTING_SUFFIX}}
-  refresh_interval: {{REFRESH_INTERVAL}}
+  leading_zero: {{LEADING_ZERO}}        # ширина паддинга номера файла нулями (0..10)
+  offset: {{OFFSET}}                    # SQL OFFSET по умолчанию для секций
+  limit: {{LIMIT}}                      # максимум строк на секцию (0 = без ограничения)
+  starting_suffix: {{STARTING_SUFFIX}}  # первый номер файла секции
+  refresh_interval: {{REFRESH_INTERVAL}} # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
 
 output:
   # [ОБЯЗАТЕЛЬНО] Каталог для записи файлов sitemap
@@ -157,6 +157,25 @@ sections:
     url_changefreq: '{{CHANGEFREQ}}'
     lastmod: 'NOW()'
 
+  # Пример SQL-секции с ротацией: refresh_interval > 0 требует ведения state-файла
+  articles_today:
+    enabled: true
+    source: 'sql'
+    radical: 'articles_today'
+    filename_mask: 'articles-today-%s'
+    leading_zero: 2
+    offset: 0
+    limit: 1000
+    starting_suffix: 0
+    refresh_interval: '10m'       # включает state-файл (по умолчанию <имя_конфига>.state.json)
+    sql_fetch_mode: 'auto'
+    sql_data_request: 'SELECT id, cdate FROM articles WHERE actual = 1 ORDER BY id'
+    sql_data_id: 'id'
+    sql_data_lastmod: 'cdate'
+    url_location: 'articles/%s/'
+    url_priority: 0.8
+    url_changefreq: 'hourly'
+
   # Пример file-секции
   pages:
     enabled: true
@@ -165,7 +184,7 @@ sections:
     filename_mask: 'pages-%s'
     filename: '$/data/pages.txt'   # '$' — каталог конфигурации
     leading_zero: 2
-    refresh_interval: '24h'
+    refresh_interval: '24h'        # также включает ведение state-файла
     url_location: 'pages/%s/'
     url_priority: 0.5
     url_changefreq: 'weekly'
