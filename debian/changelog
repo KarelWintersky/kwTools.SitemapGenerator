@@ -1,3 +1,12 @@
+kwsitemapgenerator (2.202.0) stable; urgency=medium
+
+  * [+] поддержка legacy INI-конфигов через адаптер (определение по расширению .ini)
+  * [+] маппинг старых global/database/section-ключей в схему 2.200.0 со старыми дефолтами
+  * [*] legacy SQL-секции переводятся в sql_fetch_mode=stream; ORDER BY обязателен только для chunks
+  * [*] обновлены пример INI (root/password/example), README и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 15:00:00 +0300
+
 kwsitemapgenerator (2.201.1) stable; urgency=medium
 
   * [*] --example: две завершающие пустые строки после вывода

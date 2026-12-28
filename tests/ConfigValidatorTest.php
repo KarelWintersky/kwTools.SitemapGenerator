@@ -421,6 +421,9 @@ final class ConfigValidatorTest extends TestCase
                     $c['database'] = ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite'];
                     $c['sections']['pages'] = [
                         'source' => 'sql',
+                        'sql_fetch_mode' => 'chunks',
+                        'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM t',
+                        'sql_count_value' => 'cnt',
                         'sql_data_request' => 'SELECT id FROM t',
                         'sql_data_id' => 'id',
                         'sql_data_lastmod' => 'NOW()',
@@ -487,6 +490,20 @@ final class ConfigValidatorTest extends TestCase
     {
         (new ConfigValidator())->validate($this->sqlSectionConfig());
         $this->addToAssertionCount(1);
+    }
+
+    public function testSqlStreamWithoutOrderByIsAllowedWithWarning(): void
+    {
+        $config = $this->sqlSectionConfig('sqlite', [], [
+            'sql_data_request' => 'SELECT id, cdate FROM articles',
+        ]);
+
+        $validator = new ConfigValidator();
+        $validator->validate($config);
+
+        $warnings = $validator->getWarnings();
+        self::assertNotEmpty($warnings);
+        self::assertStringContainsString('ORDER BY', $warnings[0]);
     }
 
     public function testSqlChunksModeRequiresCountOptions(): void

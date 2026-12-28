@@ -32,9 +32,10 @@ CREATE INDEX articles_s_hidden_IDX USING HASH ON articles (s_hidden,s_draft);
 11) Протестировать PHAR-сборку end-to-end — [DONE]
 
 
-## Не реализовано из TODO_NEWCONFIG.md (перенесено 29.12.2026)
+## Перенесено 29.12.2026 из TODO_NEWCONFIG.md
 
-### Переименование ключей секций
+### Переименование ключей секций - рассматривается
+
 - `sections.*.radical` -> `sections.*.file_prefix`
 - `sections.*.url_location` -> `sections.*.location`
 - `sections.*.url_priority` -> `sections.*.priority`
@@ -44,7 +45,8 @@ CREATE INDEX articles_s_hidden_IDX USING HASH ON articles (s_hidden,s_draft);
 - `sections.*.sitemaps_storage` -> `sections.*.output.directory` (вложенный блок output)
 - `sections.*.sleep_between_sections` / `sleep_between_chunks` -> `sections.*.sleep.between_sections` / `between_chunks` (вложенный блок sleep)
 
-### Вложенные блоки секций
+### Вложенные блоки секций - а смысл?
+
 - SQL-секция: сгруппировать плоские ключи в блок `sql:`
   - `sql_count_request` -> `sql.count`
   - `sql_count_value` -> `sql.count_column`
@@ -53,16 +55,11 @@ CREATE INDEX articles_s_hidden_IDX USING HASH ON articles (s_hidden,s_draft);
   - `sql_data_lastmod` объединить с общим `lastmod`
 - File-секция: `filename` -> `file.path`
 
-### lastmod
+### lastmod - легаси
+
 - заменить магическую строку `'NOW()'` на токен `'now'` (сейчас поддержаны `'NOW()'` и фиксированная дата/колонка)
 
-### database
-- `hostname` -> `host`
-- `username` -> `user`
-- `database` -> `name`
-- `charset_collate` -> `collation`
-
 ### Прочее
+
 - Разбиение `GlobalSettings` на DTO-блоки (App/Site/Output/Limits/Throttle/RootPage) — опционально, архитектурное
-- Миграция прод-конфига 47news (`/etc/ajur/47news/sitemap.47news.yaml`) на актуальную схему (если ещё актуально)
 - Опциональный автодетект старой плоской схемы конфига — не реализовывать (решено: жёсткая схема без алиасов)

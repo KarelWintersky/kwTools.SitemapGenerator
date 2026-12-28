@@ -405,12 +405,14 @@ final class ConfigValidator
                     throw new ConfigException("Section '{$name}': missing '{$key}' (required for sql_fetch_mode=chunks)");
                 }
             }
-        }
 
-        if (!preg_match('/\border\s+by\b/i', $section['sql_data_request'])) {
-            throw new ConfigException(
-                "Section '{$name}': 'sql_data_request' must contain an ORDER BY clause for stable pagination"
-            );
+            if (!preg_match('/\border\s+by\b/i', $section['sql_data_request'])) {
+                throw new ConfigException(
+                    "Section '{$name}': 'sql_data_request' must contain an ORDER BY clause for stable pagination"
+                );
+            }
+        } elseif (!preg_match('/\border\s+by\b/i', $section['sql_data_request'])) {
+            $this->warnings[] = "Section '{$name}': 'sql_data_request' has no ORDER BY clause (allowed in stream mode, row order is not guaranteed)";
         }
 
         if (preg_match('/\blimit\b/i', $section['sql_data_request'])) {

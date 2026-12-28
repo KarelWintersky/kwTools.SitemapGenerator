@@ -20,10 +20,14 @@ final class ConfigLoader
             throw new ConfigException("Config file not readable: {$file}");
         }
 
-        try {
-            $raw = Yaml::parseFile($file, Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
-        } catch (ParseException $e) {
-            throw new ConfigException("Unable to parse YAML config `{$file}`: {$e->getMessage()}", 0, $e);
+        if (strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'ini') {
+            $raw = IniConfigAdapter::load($file);
+        } else {
+            try {
+                $raw = Yaml::parseFile($file, Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
+            } catch (ParseException $e) {
+                throw new ConfigException("Unable to parse YAML config `{$file}`: {$e->getMessage()}", 0, $e);
+            }
         }
 
         if (!is_array($raw) || $raw === []) {

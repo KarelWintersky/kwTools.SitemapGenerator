@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.201.1
+Version 2.202.0
 
 # Установка
 
@@ -108,7 +108,18 @@ FLUSH PRIVILEGES;
 - `root_page` — корневая страница сайта (необязательно);
 - `sections` — одна или несколько секций.
 
-Схема 2.201.1 несовместима со старой схемой `global_settings` (алиасов нет).
+Схема 2.202.0 несовместима со старой схемой `global_settings` (алиасов нет).
+
+## Legacy INI-конфигурация
+
+Формат определяется по расширению файла: `.ini` — legacy INI, остальное — YAML. INI-файл читается адаптером и преобразуется во внутреннюю схему 2.200.0:
+
+- `[___GLOBAL_SETTINGS___]`: `sitehref` → `href`; `logging` → `verbose` (по умолчанию `true`, как раньше); `sitemaps_storage`/`sitemaps_href`/`sitemaps_mainindex`/`sitemaps_filename_separator`/`use_gzip`/`date_format_type` → `output.*` (`date_format_type`: `iso8601` → `iso8601`, иначе `Y-m-d`); `limit_urls`/`limit_bytes` → `limits.*` (дефолты `50000` и `50000000`); `sleep_between_sections`/`sleep_between_chunks` → `sleep.*`; `include_root_page` → `root_page`; `db_section_suffix` определяет секцию БД;
+- `[___GLOBAL_SETTINGS:<suffix>___]` (по умолчанию `DATABASE`) → `database`; ключи `driver/hostname/port/username/password/database/charset/charset_collate` не переименовываются;
+- остальные секции переносятся как есть (`radical`, `source`, `sql_*`, `filename`, `url_*`, `lastmod`, overrides);
+- для всех SQL-секций legacy INI принудительно выставляется `sql_fetch_mode: stream`; `ORDER BY` в `sql_data_request` не обязателен (валидатор выдаст предупреждение о не гарантированном порядке), `sql_count_request`/`sql_count_value` из старых INI игнорируются в stream.
+
+Новые возможности 2.200.0 (`refresh_interval`, `filename_mask`, `output.use_gzip`, `--example` и т.д.) документированы для YAML; legacy INI предназначен для существующих конфигураций 2.3.x.
 
 ## Секция `global`
 
@@ -324,7 +335,7 @@ State-файл (JSON, атомарная запись, версия 2) хран�
 - по секции — `status`, `generated_at`, `next_run_at`, `config_hash`, `query_fingerprint`, `source` (SQL-запросы/параметры либо метаданные file-источника: путь, `mtime`, `size`, `md5`), `urls_total`, `offset/limit/starting_suffix`;
 - `files[]` — по каждому файлу `name`, `urls`, `id_first`, `id_last`, `ids_md5` (`md5(implode(',', $ids))`).
 
-`sitemap.xml` собирается из state по всем включённым секциям в порядке конфига. Изменение `file`-источника или конфига секции перегенерирует её вне зависимости от TTL. State версии 1 при обновлении до 2.201.1 считается несовместимым: секции перегенерируются, ошибки нет.
+`sitemap.xml` собирается из state по всем включённым секциям в порядке конфига. Изменение `file`-источника или конфига секции перегенерирует её вне зависимости от TTL. State версии 1 при обновлении до 2.202.0 считается несовместимым: секции перегенерируются, ошибки нет.
 
 # Скорость работы
 
@@ -340,7 +351,7 @@ State-файл (JSON, атомарная запись, версия 2) хран�
 
 # Совместимость
 
-Требуется PHP 8.2 и выше. Поддерживается только YAML-конфиг (INI не поддерживается с 2.99.0).
+Требуется PHP 8.2 и выше. Основной формат — YAML; legacy INI-конфиг поддерживается через адаптер (определяется по расширению `.ini`).
 
 # Лицензия
 
