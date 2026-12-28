@@ -1,3 +1,10 @@
+kwsitemapgenerator (2.101.1) stable; urgency=medium
+
+  * [+] при запуске без --config выводится заголовок, ошибка и полная справка по опциям
+  * [*] код возврата при отсутствии обязательного --config — 2, как и раньше
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Mon, 28 Dec 2026 13:00:00 +0300
+
 kwsitemapgenerator (2.101.0) stable; urgency=medium
 
   * [+] sql_fetch_mode: потоковая SQL-выборка (stream) одним unbuffered-запросом по одной строке, без COUNT и OFFSET-чанков

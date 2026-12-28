@@ -72,4 +72,31 @@ YAML);
         self::assertSame(0, $code);
         self::assertStringContainsString('pages/beta/', (string)file_get_contents($dir . '/out/pages-1.xml'));
     }
+
+    public function testNoArgsShowsErrorAndFullHelp(): void
+    {
+        [$code, $output] = $this->runCli('');
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('KW Sitemap Generator', $output);
+        self::assertStringContainsString('v2.', $output);
+        self::assertStringContainsString('Error: Missing required option: --config', $output);
+        self::assertStringContainsString('Available options:', $output);
+        self::assertStringContainsString('--config=<value>', $output);
+        self::assertStringContainsString('--force-section=<value>', $output);
+        self::assertLessThan(
+            strpos($output, 'Available options:'),
+            strpos($output, 'Error: Missing required option: --config')
+        );
+    }
+
+    public function testMissingConfigWithOtherOptionsShowsErrorAndHelp(): void
+    {
+        [$code, $output] = $this->runCli('--sections=pages');
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('Error: Missing required option: --config', $output);
+        self::assertStringContainsString('Available options:', $output);
+        self::assertStringContainsString('--sections=<value>', $output);
+    }
 }
