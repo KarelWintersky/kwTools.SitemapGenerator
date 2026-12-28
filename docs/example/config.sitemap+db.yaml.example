@@ -1,66 +1,60 @@
-# Пример конфигурации Sitemap Generator 2.101.x (YAML)
+# Пример конфигурации Sitemap Generator 2.200.x (YAML)
 
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Глобальные настройки
-global_settings:
+global:
   # URL сайта (домен, включая финальный слэш)
-  sitehref: 'http://www.example.com/'
+  href: 'http://www.example.com/'
 
-  # URL (включая домен и финальный слэш) к промежуточным файлам сайтмапов
-  sitemaps_href: 'http://www.example.com/sitemaps/'
+  # Вывод прогресса на экран: false - только с ключом --verbose, true - всегда
+  verbose: false
 
-  # Директория, куда записываются файлы сайтмапов
-  sitemaps_storage: '/var/www/example.com/sitemaps/'
-
-  # Путь к основному (индексному) файлу сайтмапа.
-  # Префикс '$' означает, что файл сохраняется в каталог sitemaps_storage
-  sitemaps_mainindex: '$sitemap.xml'
-
-  # Разделитель между корнем имени файла и его номером (по умолчанию '-')
-  sitemaps_filename_separator: '-'
-
-  # Максимальное количество URL в одном файле sitemap (по умолчанию 50000)
-  limit_urls: 50000
-
-  # Максимальный размер промежуточного файла без сжатия (по умолчанию 50000000)
-  limit_bytes: 50000000
-
-  # Использовать ли gzip-сжатие (по умолчанию true). Перекрывается в секции
-  use_gzip: true
-
-  # Выводить ли прогресс генерации (по умолчанию true). Перекрывается ключом --verbose
-  logging: true
-
-  # Формат даты: 'iso8601' (2004-12-23T18:00:15+00:00) или 'YMD' (2004-12-23)
-  date_format_type: 'iso8601'
-
-  # Создавать ли секцию с локейшеном корня сайта:
-  #   0/false - не создавать
-  #   1/true  - создать файл root-1.xml.gz
-  #   строка  - создать файл с указанным корнем имени
-  include_root_page: 1
-
-  # Пауза (мс) между секциями (по умолчанию 0). Может быть переопределена в секции
-  sleep_between_sections: 0
-
-  # Пауза (мс) между чанками SQL-выборки (по умолчанию 0). Может быть переопределена в секции
-  sleep_between_chunks: 0
-
-  # Локаль сообщений: 'en' или 'ru' (по умолчанию 'en')
-  locale: 'en'
-
-  # Необязательный файл журнала (timestamp, уровень, сообщение)
+  # Запись лога работы в файл log_file (независимо от verbose/--verbose)
+  logging: false
   # log_file: '/var/log/sitemapgenerator.log'
 
-  # Файл состояния для инкрементальной генерации и ротации секций.
-  # Если не указан: <имя_конфига>.state.json рядом с конфигом. '$' - каталог конфига
+  # Файл состояния для ротации секций.
+  # Если не указан и ни у одной секции нет refresh_interval > 0 - state не ведётся.
+  # '$' - каталог конфига
   # state_file: '$/sitemap.state.json'
 
-  # Значения по умолчанию для секций (любая секция может переопределить):
+  # Значения по умолчанию для секций:
   leading_zero: 0          # ширина паддинга номера файла нулями (0 = без нулей)
   offset: 0                # SQL OFFSET
   limit: 0                 # максимум строк на секцию (0 = без ограничения)
   starting_suffix: 1       # первый номер файла секции
   refresh_interval: 0      # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
+
+# [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Параметры вывода sitemap-файлов
+output:
+  # Директория, куда записываются файлы сайтмапов
+  directory: '/var/www/example.com/sitemaps/'
+
+  # URL (включая домен и финальный слэш) к промежуточным файлам сайтмапов
+  public_href: 'http://www.example.com/sitemaps/'
+
+  # Путь к основному (индексному) файлу сайтмапа.
+  # Префикс '$' означает, что файл сохраняется в каталог output.directory
+  index_file: '$sitemap.xml'
+
+  # Разделитель между корнем имени файла и его номером (по умолчанию '-')
+  filename_separator: '-'
+
+  # Использовать ли gzip-сжатие (по умолчанию true).
+  # Легаси-ключ output.use_gzip поддерживается как fallback, но в --validate будет предупреждение.
+  gzip: true
+
+  # Формат даты: 'iso8601' (2004-12-23T18:00:15+00:00) или любой формат date() (например 'Y-m-d')
+  date_format: 'iso8601'
+
+# [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Лимиты файлов sitemap
+limits:
+  urls_per_file: 50000     # максимум URL в одном файле (1..50000)
+  bytes_per_file: 50m      # максимум размера без сжатия; суффиксы b/k/m/g (1024-кратные)
+
+# [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Паузы между секциями/чанками (мс)
+sleep:
+  between_sections: 0
+  between_chunks: 0
 
 # [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Настройки подключения к БД.
 # Нужна, только если есть секции с source: sql
@@ -73,9 +67,12 @@ database:
   port: 3306
   charset: 'utf8mb4'
   charset_collate: 'utf8mb4_unicode_ci'
-  # Режим SQL-выборки: auto (stream для mysql/sqlite, chunks для pgsql) | stream | chunks
-  # Перекрывается в конкретной секции: sections.<name>.sql_fetch_mode
-  sql_fetch_mode: 'auto'
+  sql_fetch_mode: 'auto'       # auto | stream | chunks (перекрывается в секции)
+
+# [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Корневая страница сайта
+root_page:
+  enabled: true
+  file_prefix: 'root'
 
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Секции сайтмапы. Ключ каждой секции - её имя.
 sections:
@@ -90,7 +87,6 @@ sections:
     limit: 20000
     starting_suffix: 0
     refresh_interval: '24h'        # перегенерировать не чаще раза в сутки
-    # sql_count_request/sql_count_value нужны только для sql_fetch_mode: chunks
     # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически
     sql_data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'
     sql_data_id: 'id'
@@ -122,7 +118,7 @@ sections:
     enabled: 1
     source: 'file'
     radical: 'countries'
-    filename: '$/countries.txt'   # '$' означает каталог файла конфигурации
+    filename: '$/data.countries.txt'   # '$' означает каталог файла конфигурации
     filename_mask: 'countries-%s'
     refresh_interval: '7d'
     url_location: 'countries/%s/'

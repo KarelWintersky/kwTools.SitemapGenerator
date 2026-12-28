@@ -12,6 +12,7 @@ final class Config
      * @param array<int, Section> $sections
      * @param string              $configDir каталог файла конфигурации
      * @param string              $configPath полный путь к файлу конфигурации
+     * @param array<int, string>  $validationWarnings предупреждения валидации конфига
      */
     public function __construct(
         public readonly GlobalSettings $global,
@@ -19,6 +20,7 @@ final class Config
         public readonly array $sections,
         public readonly string $configDir,
         public readonly string $configPath = '',
+        public readonly array $validationWarnings = [],
     ) {
     }
 }

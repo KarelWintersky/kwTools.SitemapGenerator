@@ -15,23 +15,47 @@ final class ConfigValidator
     private const MAX_URLS_PER_FILE = 50000;
     private const MAX_BYTES_PER_FILE = 52428800;
 
+    /** @var array<int, string> */
+    private array $warnings = [];
+
+    /**
+     * @return array<int, string>
+     */
+    public function getWarnings(): array
+    {
+        return $this->warnings;
+    }
+
     /**
      * @param array<string, mixed> $raw
      */
     public function validate(array $raw): void
     {
+        $this->warnings = [];
+
         $this->validateGlobal($raw);
+        $this->validateOutput($raw);
+        $this->validateLimits($raw);
+        $this->validateSleep($raw);
+        $this->validateRootPage($raw);
 
         if (isset($raw['database']) && !is_array($raw['database'])) {
             throw new ConfigException("'database' must be a mapping");
+        }
+
+        $databaseFetchMode = DatabaseSettings::DEFAULT_SQL_FETCH_MODE;
+        $driver = DatabaseSettings::DEFAULT_DRIVER;
+
+        if (isset($raw['database']) && is_array($raw['database'])) {
+            $this->validateDatabase($raw['database']);
+            $databaseFetchMode = (string)($raw['database']['sql_fetch_mode'] ?? DatabaseSettings::DEFAULT_SQL_FETCH_MODE);
+            $driver = (string)($raw['database']['driver'] ?? DatabaseSettings::DEFAULT_DRIVER);
         }
 
         if (!isset($raw['sections']) || !is_array($raw['sections']) || $raw['sections'] === []) {
             throw new ConfigException("Missing required section 'sections'");
         }
 
-        $databaseFetchMode = (string)($raw['database']['sql_fetch_mode'] ?? DatabaseSettings::DEFAULT_SQL_FETCH_MODE);
-        $driver = (string)($raw['database']['driver'] ?? DatabaseSettings::DEFAULT_DRIVER);
         $hasEnabledSqlSection = false;
 
         foreach ($raw['sections'] as $name => $section) {
@@ -46,15 +70,10 @@ final class ConfigValidator
             }
         }
 
-        if ($hasEnabledSqlSection) {
-            if (!isset($raw['database']) || !is_array($raw['database'])) {
-                throw new ConfigException(
-                    "Config has enabled SQL sections but 'database' section is missing"
-                );
-            }
-            $this->validateDatabase($raw['database']);
-        } elseif (isset($raw['database']) && is_array($raw['database'])) {
-            $this->validateDatabase($raw['database']);
+        if ($hasEnabledSqlSection && (!isset($raw['database']) || !is_array($raw['database']))) {
+            throw new ConfigException(
+                "Config has enabled SQL sections but 'database' section is missing"
+            );
         }
     }
 
@@ -63,58 +82,164 @@ final class ConfigValidator
      */
     private function validateGlobal(array $raw): void
     {
-        if (!isset($raw['global_settings']) || !is_array($raw['global_settings'])) {
-            throw new ConfigException("Missing required section 'global_settings'");
+        if (!isset($raw['global']) || !is_array($raw['global'])) {
+            throw new ConfigException("Missing required section 'global'");
         }
 
-        $global = $raw['global_settings'];
+        /** @var array<string, mixed> $global */
+        $global = $raw['global'];
 
-        foreach (['sitehref', 'sitemaps_href', 'sitemaps_storage', 'sitemaps_mainindex'] as $key) {
-            if (!isset($global[$key]) || !is_string($global[$key]) || trim($global[$key]) === '') {
-                throw new ConfigException("Missing required option '{$key}' in 'global_settings'");
-            }
+        if (!isset($global['href']) || !is_string($global['href']) || trim($global['href']) === '') {
+            throw new ConfigException("Missing required option 'href' in 'global'");
         }
 
-        if (isset($global['limit_urls'])) {
-            $limit = $this->intValue($global['limit_urls'], 'global_settings.limit_urls');
-            if ($limit <= 0 || $limit > self::MAX_URLS_PER_FILE) {
-                throw new ConfigException(
-                    "Option 'limit_urls' must be in range 1.." . self::MAX_URLS_PER_FILE . ", got {$limit}"
-                );
-            }
-        }
-
-        if (isset($global['limit_bytes'])) {
-            $limit = $this->intValue($global['limit_bytes'], 'global_settings.limit_bytes');
-            if ($limit <= 0 || $limit > self::MAX_BYTES_PER_FILE) {
-                throw new ConfigException(
-                    "Option 'limit_bytes' must be in range 1.." . self::MAX_BYTES_PER_FILE . ", got {$limit}"
-                );
-            }
-        }
-
-        foreach (['sleep_between_sections', 'sleep_between_chunks'] as $key) {
+        foreach (['verbose', 'logging'] as $key) {
             if (isset($global[$key])) {
-                $value = $this->intValue($global[$key], "global_settings.{$key}");
-                if ($value < 0) {
-                    throw new ConfigException("Option '{$key}' must be >= 0, got {$value}");
-                }
+                $this->boolValue($global[$key], "global.{$key}");
             }
         }
 
-        if (isset($global['date_format_type'])
-            && (!is_string($global['date_format_type']) || trim($global['date_format_type']) === '')
-        ) {
-            throw new ConfigException("Option 'date_format_type' must be a non-empty string");
+        if (isset($global['log_file']) && !is_string($global['log_file'])) {
+            throw new ConfigException("Option 'global.log_file' must be a string");
+        }
+        if ((bool)($global['logging'] ?? false) && trim((string)($global['log_file'] ?? '')) === '') {
+            throw new ConfigException("Option 'global.logging' requires a non-empty 'global.log_file'");
         }
 
         if (isset($global['state_file'])
             && (!is_string($global['state_file']) || trim($global['state_file']) === '')
         ) {
-            throw new ConfigException("Option 'state_file' must be a non-empty string");
+            throw new ConfigException("Option 'global.state_file' must be a non-empty string");
         }
 
-        $this->validateNumericOptions($global, 'global_settings');
+        $this->validateNumericOptions($global, 'global');
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     */
+    private function validateOutput(array $raw): void
+    {
+        if (!isset($raw['output']) || !is_array($raw['output'])) {
+            throw new ConfigException("Missing required section 'output'");
+        }
+
+        /** @var array<string, mixed> $output */
+        $output = $raw['output'];
+
+        foreach (['directory', 'public_href', 'index_file'] as $key) {
+            if (!isset($output[$key]) || !is_string($output[$key]) || trim($output[$key]) === '') {
+                throw new ConfigException("Missing required option '{$key}' in 'output'");
+            }
+        }
+
+        if (isset($output['filename_separator']) && !is_string($output['filename_separator'])) {
+            throw new ConfigException("Option 'output.filename_separator' must be a string");
+        }
+
+        if (isset($output['gzip'])) {
+            $this->boolValue($output['gzip'], 'output.gzip');
+        }
+
+        if (isset($output['use_gzip'])) {
+            $this->boolValue($output['use_gzip'], 'output.use_gzip');
+            $this->warnings[] = "Option 'output.use_gzip' is deprecated; use 'output.gzip'";
+        }
+
+        if (isset($output['date_format'])
+            && (!is_string($output['date_format']) || trim($output['date_format']) === '')
+        ) {
+            throw new ConfigException("Option 'output.date_format' must be a non-empty string");
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     */
+    private function validateLimits(array $raw): void
+    {
+        if (!isset($raw['limits'])) {
+            return;
+        }
+        if (!is_array($raw['limits'])) {
+            throw new ConfigException("'limits' must be a mapping");
+        }
+
+        /** @var array<string, mixed> $limits */
+        $limits = $raw['limits'];
+
+        if (isset($limits['urls_per_file'])) {
+            $value = $this->intValue($limits['urls_per_file'], 'limits.urls_per_file');
+            if ($value <= 0 || $value > self::MAX_URLS_PER_FILE) {
+                throw new ConfigException(
+                    "Option 'limits.urls_per_file' must be in range 1.." . self::MAX_URLS_PER_FILE . ", got {$value}"
+                );
+            }
+        }
+
+        if (isset($limits['bytes_per_file'])) {
+            $value = ByteSize::parse($limits['bytes_per_file'], 'limits.bytes_per_file');
+            if ($value <= 0 || $value > self::MAX_BYTES_PER_FILE) {
+                throw new ConfigException(
+                    "Option 'limits.bytes_per_file' must be in range 1.." . self::MAX_BYTES_PER_FILE . " bytes, got {$value}"
+                );
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     */
+    private function validateSleep(array $raw): void
+    {
+        if (!isset($raw['sleep'])) {
+            return;
+        }
+        if (!is_array($raw['sleep'])) {
+            throw new ConfigException("'sleep' must be a mapping");
+        }
+
+        /** @var array<string, mixed> $sleep */
+        $sleep = $raw['sleep'];
+
+        foreach (['between_sections', 'between_chunks'] as $key) {
+            if (isset($sleep[$key])) {
+                $value = $this->intValue($sleep[$key], "sleep.{$key}");
+                if ($value < 0) {
+                    throw new ConfigException("Option 'sleep.{$key}' must be >= 0, got {$value}");
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     */
+    private function validateRootPage(array $raw): void
+    {
+        if (!isset($raw['root_page'])) {
+            return;
+        }
+        if (!is_array($raw['root_page'])) {
+            throw new ConfigException("'root_page' must be a mapping");
+        }
+
+        /** @var array<string, mixed> $rootPage */
+        $rootPage = $raw['root_page'];
+
+        if (isset($rootPage['enabled'])) {
+            $this->boolValue($rootPage['enabled'], 'root_page.enabled');
+        }
+
+        if (isset($rootPage['file_prefix'])) {
+            $prefix = $rootPage['file_prefix'];
+            if (!is_string($prefix) || trim($prefix) === '') {
+                throw new ConfigException("Option 'root_page.file_prefix' must be a non-empty string");
+            }
+            if (preg_match('#[\\\\/]#', $prefix)) {
+                throw new ConfigException("Option 'root_page.file_prefix' must not contain path separators");
+            }
+        }
     }
 
     /**
@@ -320,6 +445,17 @@ final class ConfigValidator
     private function isEnabled(array $section): bool
     {
         return (bool)($section['enabled'] ?? true);
+    }
+
+    private function boolValue(mixed $value, string $option): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (is_int($value) && ($value === 0 || $value === 1)) {
+            return $value === 1;
+        }
+        throw new ConfigException("Option '{$option}' must be a boolean");
     }
 
     private function intValue(mixed $value, string $option): int

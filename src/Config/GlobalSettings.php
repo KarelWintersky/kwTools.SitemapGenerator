@@ -6,93 +6,118 @@ namespace Arris\SitemapGenerator\Config;
 
 final class GlobalSettings
 {
-    public const DEFAULT_LIMIT_URLS = 50000;
-    public const DEFAULT_LIMIT_BYTES = 50000000;
+    public const DEFAULT_URLS_PER_FILE = 50000;
+    public const DEFAULT_BYTES_PER_FILE = 52428800;
     public const DEFAULT_CHANGEFREQ = 'never';
     public const DEFAULT_PRIORITY = 0.5;
     public const DEFAULT_SEPARATOR = '-';
+    public const DEFAULT_DATE_FORMAT = 'iso8601';
     public const DATE_FORMAT_ISO8601 = 'iso8601';
     public const DEFAULT_LEADING_ZERO = 0;
     public const DEFAULT_OFFSET = 0;
     public const DEFAULT_LIMIT = 0;
     public const DEFAULT_STARTING_SUFFIX = 1;
     public const DEFAULT_REFRESH_INTERVAL = 0;
+    public const DEFAULT_ROOT_PAGE_PREFIX = 'root';
 
     public function __construct(
-        public readonly string $sitehref,
-        public readonly string $sitemapsHref,
-        public readonly string $sitemapsStorage,
-        public readonly string $sitemapsMainindex,
-        public readonly string $sitemapsFilenameSeparator,
-        public readonly int $limitUrls,
-        public readonly int $limitBytes,
-        public readonly bool $useGzip,
+        public readonly string $href,
+        public readonly bool $verbose,
         public readonly bool $logging,
-        public readonly string $dateFormatType,
-        public readonly string $dbSectionSuffix,
-        public readonly int|string $includeRootPage,
-        public readonly int $sleepBetweenSections,
-        public readonly int $sleepBetweenChunks,
-        public readonly string $locale,
         public readonly string $logFile,
         public readonly string $stateFile,
+        public readonly bool $stateFileExplicit,
+        public readonly string $outputDirectory,
+        public readonly string $outputPublicHref,
+        public readonly string $outputIndexFile,
+        public readonly string $outputFilenameSeparator,
+        public readonly bool $outputGzip,
+        public readonly string $outputDateFormat,
+        public readonly int $urlsPerFile,
+        public readonly int $bytesPerFile,
+        public readonly int $sleepBetweenSections,
+        public readonly int $sleepBetweenChunks,
         public readonly int $leadingZero,
         public readonly int $offset,
         public readonly int $limit,
         public readonly int $startingSuffix,
         public readonly int $refreshInterval,
+        public readonly bool $rootPageEnabled,
+        public readonly string $rootPageFilePrefix,
     ) {
     }
 
     /**
-     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $raw полный сырой конфиг (top-level секции global, output, limits, sleep, root_page)
      */
     public static function fromArray(array $raw, string $configFile = ''): self
     {
-        $includeRootPage = $raw['include_root_page'] ?? 0;
-        if (is_bool($includeRootPage)) {
-            $includeRootPage = $includeRootPage ? 1 : 0;
-        }
+        /** @var array<string, mixed> $global */
+        $global = is_array($raw['global'] ?? null) ? $raw['global'] : [];
+        /** @var array<string, mixed> $output */
+        $output = is_array($raw['output'] ?? null) ? $raw['output'] : [];
+        /** @var array<string, mixed> $limits */
+        $limits = is_array($raw['limits'] ?? null) ? $raw['limits'] : [];
+        /** @var array<string, mixed> $sleep */
+        $sleep = is_array($raw['sleep'] ?? null) ? $raw['sleep'] : [];
+        /** @var array<string, mixed>|null $rootPage */
+        $rootPage = isset($raw['root_page']) && is_array($raw['root_page']) ? $raw['root_page'] : null;
 
-        $stateFile = (string)($raw['state_file'] ?? '');
+        $stateFile = (string)($global['state_file'] ?? '');
+        $stateFileExplicit = $stateFile !== '';
         if ($stateFile === '' && $configFile !== '') {
             $stateFile = $configFile . '.state.json';
         } elseif ($stateFile !== '' && str_contains($stateFile, '$') && $configFile !== '') {
             $stateFile = str_replace('$', dirname($configFile), $stateFile);
         }
 
-        $refreshInterval = isset($raw['refresh_interval'])
-            ? Duration::parse($raw['refresh_interval'], 'global_settings.refresh_interval')
+        $refreshInterval = isset($global['refresh_interval'])
+            ? Duration::parse($global['refresh_interval'], 'global.refresh_interval')
             : self::DEFAULT_REFRESH_INTERVAL;
 
+        if (array_key_exists('gzip', $output)) {
+            $gzip = (bool)$output['gzip'];
+        } elseif (array_key_exists('use_gzip', $output)) {
+            $gzip = (bool)$output['use_gzip'];
+        } else {
+            $gzip = true;
+        }
+
+        $bytesPerFile = array_key_exists('bytes_per_file', $limits)
+            ? ByteSize::parse($limits['bytes_per_file'], 'limits.bytes_per_file')
+            : self::DEFAULT_BYTES_PER_FILE;
+
         return new self(
-            sitehref: (string)($raw['sitehref'] ?? ''),
-            sitemapsHref: (string)($raw['sitemaps_href'] ?? ''),
-            sitemapsStorage: (string)($raw['sitemaps_storage'] ?? ''),
-            sitemapsMainindex: (string)($raw['sitemaps_mainindex'] ?? 'sitemap.xml'),
-            sitemapsFilenameSeparator: (string)($raw['sitemaps_filename_separator'] ?? self::DEFAULT_SEPARATOR),
-            limitUrls: (int)($raw['limit_urls'] ?? self::DEFAULT_LIMIT_URLS),
-            limitBytes: (int)($raw['limit_bytes'] ?? self::DEFAULT_LIMIT_BYTES),
-            useGzip: (bool)($raw['use_gzip'] ?? true),
-            logging: (bool)($raw['logging'] ?? true),
-            dateFormatType: (string)($raw['date_format_type'] ?? 'YMD'),
-            dbSectionSuffix: (string)($raw['db_section_suffix'] ?? ''),
-            includeRootPage: $includeRootPage,
-            sleepBetweenSections: (int)($raw['sleep_between_sections'] ?? 0),
-            sleepBetweenChunks: (int)($raw['sleep_between_chunks'] ?? 0),
-            locale: (string)($raw['locale'] ?? 'en'),
-            logFile: (string)($raw['log_file'] ?? ''),
+            href: (string)($global['href'] ?? ''),
+            verbose: (bool)($global['verbose'] ?? false),
+            logging: (bool)($global['logging'] ?? false),
+            logFile: (string)($global['log_file'] ?? ''),
             stateFile: $stateFile,
-            leadingZero: (int)($raw['leading_zero'] ?? self::DEFAULT_LEADING_ZERO),
-            offset: (int)($raw['offset'] ?? self::DEFAULT_OFFSET),
-            limit: (int)($raw['limit'] ?? self::DEFAULT_LIMIT),
-            startingSuffix: (int)($raw['starting_suffix'] ?? self::DEFAULT_STARTING_SUFFIX),
+            stateFileExplicit: $stateFileExplicit,
+            outputDirectory: (string)($output['directory'] ?? ''),
+            outputPublicHref: (string)($output['public_href'] ?? ''),
+            outputIndexFile: (string)($output['index_file'] ?? ''),
+            outputFilenameSeparator: (string)($output['filename_separator'] ?? self::DEFAULT_SEPARATOR),
+            outputGzip: $gzip,
+            outputDateFormat: (string)($output['date_format'] ?? self::DEFAULT_DATE_FORMAT),
+            urlsPerFile: (int)($limits['urls_per_file'] ?? self::DEFAULT_URLS_PER_FILE),
+            bytesPerFile: $bytesPerFile,
+            sleepBetweenSections: (int)($sleep['between_sections'] ?? 0),
+            sleepBetweenChunks: (int)($sleep['between_chunks'] ?? 0),
+            leadingZero: (int)($global['leading_zero'] ?? self::DEFAULT_LEADING_ZERO),
+            offset: (int)($global['offset'] ?? self::DEFAULT_OFFSET),
+            limit: (int)($global['limit'] ?? self::DEFAULT_LIMIT),
+            startingSuffix: (int)($global['starting_suffix'] ?? self::DEFAULT_STARTING_SUFFIX),
             refreshInterval: $refreshInterval,
+            rootPageEnabled: $rootPage !== null && (bool)($rootPage['enabled'] ?? true),
+            rootPageFilePrefix: $rootPage !== null
+                ? (string)($rootPage['file_prefix'] ?? self::DEFAULT_ROOT_PAGE_PREFIX)
+                : self::DEFAULT_ROOT_PAGE_PREFIX,
         );
     }
 
     public function isIso8601(): bool
     {
-        return $this->dateFormatType === self::DATE_FORMAT_ISO8601;
+        return $this->outputDateFormat === self::DATE_FORMAT_ISO8601;
     }
 }

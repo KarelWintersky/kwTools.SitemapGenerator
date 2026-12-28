@@ -1,3 +1,16 @@
+kwsitemapgenerator (2.200.0) stable; urgency=medium
+
+  * [*] новая схема конфига: global, output, limits, sleep, database, root_page, sections (без алиасов)
+  * [+] output.*: directory, public_href, index_file, filename_separator, gzip, date_format (любой формат date()); output.use_gzip — legacy fallback с предупреждением в --validate
+  * [+] limits.*: urls_per_file и bytes_per_file с человекочитаемыми размерами (50m = 52 428 800)
+  * [+] sleep.*, root_page.* (отдельная секция), global.verbose и global.logging разделены
+  * [+] state v2: идентификация БД, query_fingerprint, source-метаданные, файлы с urls/id_first/id_last/ids_md5; state ведётся только при refresh_interval > 0 или явном state_file
+  * [*] удалены легаси-ключи global_settings, sitehref, sitemaps_*, include_root_page, date_format_type, limit_urls/limit_bytes, sleep_between_* и др.
+  * [*] INI-пример оставлен с пометкой: последняя версия с INI — 2.3.1, с 2.99.0 не поддерживается
+  * [*] обновлены README, пример конфига, --validate --verbose и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 12:00:00 +0300
+
 kwsitemapgenerator (2.103.0) stable; urgency=medium
 
   * [*] sql_fetch_mode перенесён в database.sql_fetch_mode; секционный override сохранён

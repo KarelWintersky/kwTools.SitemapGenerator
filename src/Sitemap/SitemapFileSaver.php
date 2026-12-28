@@ -41,6 +41,14 @@ final class SitemapFileSaver
     /** @var array<int, string> */
     private array $filesIndex = [];
 
+    /** @var array<int, array{name: string, urls: int, id_first: string|null, id_last: string|null, ids_md5: string|null}> */
+    private array $filesMetadata = [];
+
+    /** @var array<int, string> */
+    private array $currentIds = [];
+    private ?string $currentIdFirst = null;
+    private ?string $currentIdLast = null;
+
     /**
      * @param string $storagePath путь к каталогу файлов sitemap
      * @param string $domain      домен с финальным слэшем
@@ -51,7 +59,7 @@ final class SitemapFileSaver
      * @param bool   $useGzip     использовать ли gzip-сжатие
      * @param int    $maxSize     максимальный размер файла в байтах
      * @param int    $maxLinks    максимальное количество ссылок в файле
-     * @param string $dateFormatType 'iso8601' | иное => Y-m-d
+     * @param string $dateFormat 'iso8601' | любой формат date()
      * @param string|null $filenameMask маска имени файла с %s (без расширения)
      * @param int $leadingZero ширина паддинга суффикса нулями (0 = без паддинга)
      * @param int $startingSuffix первый номер файла секции
@@ -66,7 +74,7 @@ final class SitemapFileSaver
         bool $useGzip = true,
         int $maxSize = 50000000,
         int $maxLinks = 50000,
-        string $dateFormatType = 'iso8601',
+        string $dateFormat = 'iso8601',
         ?string $filenameMask = null,
         int $leadingZero = 0,
         int $startingSuffix = 1,
@@ -99,7 +107,7 @@ final class SitemapFileSaver
         $this->useGzip = $useGzip;
         $this->maxBufferSize = $maxSize;
         $this->maxLinksCount = $maxLinks;
-        $this->dateFormat = ($dateFormatType === 'iso8601') ? 'c' : 'Y-m-d';
+        $this->dateFormat = self::normalizeDateFormat($dateFormat);
     }
 
     /**
@@ -107,8 +115,9 @@ final class SitemapFileSaver
      *
      * @param string        $location локейшен от корня сайта (без домена)
      * @param int|string|null $lastmod  unix-таймштамп, строковая дата или null (=> текущее время)
+     * @param int|string|null $id       идентификатор записи источника (для метаданных state)
      */
-    public function push(string $location, int|string|null $lastmod = null): void
+    public function push(string $location, int|string|null $lastmod = null, int|string|null $id = null): void
     {
         if (!$this->isOpen) {
             $this->start();
@@ -127,6 +136,15 @@ final class SitemapFileSaver
         $this->currentFileLinksCount++;
         $this->buffer .= $fragment;
         $this->bufferSize = strlen($this->buffer);
+
+        if ($id !== null) {
+            $idString = (string)$id;
+            if ($this->currentIdFirst === null) {
+                $this->currentIdFirst = $idString;
+            }
+            $this->currentIdLast = $idString;
+            $this->currentIds[] = $idString;
+        }
     }
 
     /**
@@ -141,6 +159,9 @@ final class SitemapFileSaver
         $this->isOpen = true;
         $this->currentFileNumber++;
         $this->currentFileLinksCount = 0;
+        $this->currentIds = [];
+        $this->currentIdFirst = null;
+        $this->currentIdLast = null;
     }
 
     /**
@@ -174,7 +195,17 @@ final class SitemapFileSaver
 
         AtomicFile::write($this->storagePath . $filename, $payload);
 
+        $this->filesMetadata[] = [
+            'name' => $filename,
+            'urls' => $this->currentFileLinksCount,
+            'id_first' => $this->currentIdFirst,
+            'id_last' => $this->currentIdLast,
+            'ids_md5' => $this->currentIds !== [] ? md5(implode(',', $this->currentIds)) : null,
+        ];
         $this->filesIndex[] = $filename;
+        $this->currentIds = [];
+        $this->currentIdFirst = null;
+        $this->currentIdLast = null;
         $this->currentFileLinksCount = 0;
         $this->buffer = '';
         $this->bufferSize = 0;
@@ -189,6 +220,19 @@ final class SitemapFileSaver
     public function getIndex(): array
     {
         return $this->filesIndex;
+    }
+
+    /**
+     * @return array<int, array{name: string, urls: int, id_first: string|null, id_last: string|null, ids_md5: string|null}>
+     */
+    public function getFilesMetadata(): array
+    {
+        return $this->filesMetadata;
+    }
+
+    public static function normalizeDateFormat(string $dateFormat): string
+    {
+        return $dateFormat === 'iso8601' ? 'c' : $dateFormat;
     }
 
     /**

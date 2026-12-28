@@ -9,6 +9,7 @@ use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
 use Arris\SitemapGenerator\Generator;
 use Arris\SitemapGenerator\Output\Messenger;
 use Arris\SitemapGenerator\State\SectionState;
+use Arris\SitemapGenerator\State\State;
 use Arris\SitemapGenerator\State\StateStore;
 use DOMDocument;
 
@@ -20,17 +21,26 @@ final class GeneratorTest extends TestCase
 
         $gzipValue = $useGzip ? 'true' : 'false';
         $config = <<<YAML
-global_settings:
-  sitehref: 'http://example.test/'
-  sitemaps_href: 'http://example.test/sitemaps/'
-  sitemaps_storage: '{$dir}/out/'
-  sitemaps_mainindex: '\$sitemap.xml'
-  limit_urls: 2
-  use_gzip: {$gzipValue}
+global:
+  href: 'http://example.test/'
+  verbose: false
   logging: false
-  date_format_type: 'iso8601'
-  include_root_page: 1
   log_file: '{$dir}/run.log'
+output:
+  directory: '{$dir}/out/'
+  public_href: 'http://example.test/sitemaps/'
+  index_file: '\$sitemap.xml'
+  filename_separator: '-'
+  gzip: {$gzipValue}
+  date_format: 'iso8601'
+limits:
+  urls_per_file: 2
+  bytes_per_file: 50m
+sleep:
+  between_sections: 0
+  between_chunks: 0
+root_page:
+  enabled: true
 sections:
   pages:
     source: 'file'
@@ -47,16 +57,46 @@ YAML;
         return $path;
     }
 
+    private function writeRotationConfig(string $dir, string $refreshInterval = '24h', bool $withRoot = false): string
+    {
+        file_put_contents($dir . '/pages.txt', "alpha\n");
+
+        $root = $withRoot ? "root_page:\n  enabled: true\n" : '';
+        $config = <<<YAML
+global:
+  href: 'http://example.test/'
+  verbose: false
+  logging: false
+  refresh_interval: '{$refreshInterval}'
+output:
+  directory: '{$dir}/out/'
+  public_href: 'http://example.test/sitemaps/'
+  index_file: '\$sitemap.xml'
+  filename_separator: '-'
+  gzip: false
+  date_format: 'iso8601'
+{$root}sections:
+  pages:
+    source: 'file'
+    radical: 'pages'
+    filename: 'pages.txt'
+    url_location: 'pages/%s/'
+    lastmod: '2024-01-02 10:00:00'
+YAML;
+
+        $path = $dir . '/config.yaml';
+        file_put_contents($path, $config);
+        return $path;
+    }
+
     public function testGeneratesSitemapsIndexLogAndCleansStaleFiles(): void
     {
         $dir = $this->createTempDir();
         $configPath = $this->writeConfig($dir, "alpha\nbeta\ngamma\n");
 
         $config = ConfigLoader::load($configPath);
-        $messenger = new Messenger(true, $config->global->logFile);
-        ob_start();
+        $messenger = new Messenger(false, true, $config->global->logFile);
         (new Generator($config, $messenger))->generate();
-        ob_end_clean();
 
         $out = $dir . '/out';
         self::assertFileExists($out . '/pages-1.xml.gz');
@@ -64,6 +104,7 @@ YAML;
         self::assertFileExists($out . '/root-1.xml.gz');
         self::assertFileExists($out . '/sitemap.xml');
         self::assertFileExists($dir . '/run.log');
+        self::assertFileDoesNotExist($configPath . '.state.json');
 
         $dom = new DOMDocument();
         self::assertTrue($dom->load($out . '/sitemap.xml'));
@@ -106,32 +147,21 @@ YAML;
         self::assertSame('existing-index', file_get_contents($out . '/sitemap.xml'));
     }
 
-    private function writeRotationConfig(string $dir, string $refreshInterval = '24h'): string
+    public function testExplicitStateFileIsCreatedEvenWithoutRotation(): void
     {
-        file_put_contents($dir . '/pages.txt', "alpha\n");
+        $dir = $this->createTempDir();
+        $configPath = $this->writeConfig($dir, "alpha\n");
+        $configText = str_replace(
+            "global:\n  href: 'http://example.test/'\n",
+            "global:\n  href: 'http://example.test/'\n  state_file: '{$dir}/explicit.state.json'\n",
+            (string)file_get_contents($configPath)
+        );
+        file_put_contents($configPath, $configText);
 
-        $config = <<<YAML
-global_settings:
-  sitehref: 'http://example.test/'
-  sitemaps_href: 'http://example.test/sitemaps/'
-  sitemaps_storage: '{$dir}/out/'
-  sitemaps_mainindex: '\$sitemap.xml'
-  use_gzip: false
-  logging: false
-  include_root_page: 0
-  refresh_interval: '{$refreshInterval}'
-sections:
-  pages:
-    source: 'file'
-    radical: 'pages'
-    filename: 'pages.txt'
-    url_location: 'pages/%s/'
-    lastmod: '2024-01-02 10:00:00'
-YAML;
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
 
-        $path = $dir . '/config.yaml';
-        file_put_contents($path, $config);
-        return $path;
+        self::assertFileExists($dir . '/explicit.state.json');
+        self::assertFileDoesNotExist($configPath . '.state.json');
     }
 
     public function testFreshSectionIsSkippedAndRegeneratedAfterInterval(): void
@@ -143,34 +173,53 @@ YAML;
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
         self::assertStringContainsString('pages/alpha/', (string)file_get_contents($out . '/pages-1.xml'));
 
-        // Меняем исходник: при свежем TTL секция должна быть пропущена
-        file_put_contents($dir . '/pages.txt', "beta\n");
-        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
-        self::assertStringContainsString('pages/alpha/', (string)file_get_contents($out . '/pages-1.xml'));
-        self::assertStringNotContainsString('pages/beta/', (string)file_get_contents($out . '/pages-1.xml'));
-
-        // Имитируем истечение TTL в state-файле
         $statePath = $configPath . '.state.json';
         self::assertFileExists($statePath);
         $stateStore = new StateStore($statePath);
         $state = $stateStore->load();
-        $old = $state['pages'];
-        $state['pages'] = new SectionState(
+        self::assertNull($state->sections['pages']->queryFingerprint);
+        self::assertSame('file', $state->sections['pages']->source['type'] ?? null);
+
+        // Свежий TTL и неизменённый исходник: секция пропускается, индекс/файлы не трогаем
+        file_put_contents($out . '/pages-1.xml', 'sentinel');
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        self::assertSame('sentinel', (string)file_get_contents($out . '/pages-1.xml'));
+
+        // Имитируем истечение TTL в state-файле
+        $state = $stateStore->load();
+        $old = $state->sections['pages'];
+        $sections = $state->sections;
+        $sections['pages'] = new SectionState(
             status: $old->status,
             generatedAt: date('c', time() - 90000),
             nextRunAt: date('c', time() - 1),
             configHash: $old->configHash,
+            queryFingerprint: $old->queryFingerprint,
+            source: $old->source,
             files: $old->files,
+            urlsTotal: $old->urlsTotal,
             offset: $old->offset,
             limit: $old->limit,
             startingSuffix: $old->startingSuffix,
         );
-        $stateStore->save($state);
+        $stateStore->save(new State($sections, $state->database));
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
-        $contents = (string)file_get_contents($out . '/pages-1.xml');
-        self::assertStringContainsString('pages/beta/', $contents);
-        self::assertStringNotContainsString('pages/alpha/', $contents);
+        self::assertStringContainsString('pages/alpha/', (string)file_get_contents($out . '/pages-1.xml'));
+    }
+
+    public function testFileContentChangeInvalidatesFreshState(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeRotationConfig($dir);
+        $out = $dir . '/out';
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        file_put_contents($dir . '/pages.txt', "beta\n");
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+
+        self::assertStringContainsString('pages/beta/', (string)file_get_contents($out . '/pages-1.xml'));
     }
 
     public function testForceBypassesRefreshInterval(): void
@@ -201,7 +250,6 @@ YAML;
         $configText .= "\n  other:\n    source: 'file'\n    radical: 'other'\n    filename: 'other.txt'\n    url_location: 'other/%s/'\n    lastmod: '2024-01-02 10:00:00'\n";
         file_put_contents($configPath, $configText);
 
-        // other — новая секция (сгенерируется), pages свежая, но её форсируем
         (new Generator(ConfigLoader::load($configPath), new Messenger(false), null, false, ['pages']))->generate();
 
         self::assertStringContainsString('pages/delta/', (string)file_get_contents($out . '/pages-1.xml'));
@@ -257,6 +305,77 @@ YAML;
         self::assertSame($stateBefore, (string)file_get_contents($statePath));
     }
 
+    private function writeSqlConfig(string $dir, string $dbPath, string $refreshInterval = '24h'): string
+    {
+        $config = <<<YAML
+global:
+  href: 'http://example.test/'
+  verbose: false
+  logging: false
+  refresh_interval: '{$refreshInterval}'
+output:
+  directory: '{$dir}/out/'
+  public_href: 'http://example.test/sitemaps/'
+  index_file: '\$sitemap.xml'
+  gzip: false
+  date_format: 'iso8601'
+limits:
+  urls_per_file: 2
+  bytes_per_file: 50m
+database:
+  driver: 'sqlite'
+  hostname: '{$dbPath}'
+sections:
+  articles:
+    source: 'sql'
+    radical: 'articles'
+    sql_data_request: 'SELECT id, cdate FROM articles ORDER BY id'
+    sql_data_id: 'id'
+    sql_data_lastmod: 'cdate'
+    url_location: 'articles/%s/'
+YAML;
+        $path = $dir . '/config.yaml';
+        file_put_contents($path, $config);
+        return $path;
+    }
+
+    private function createSqlite(string $dbPath): void
+    {
+        $pdo = new \PDO('sqlite:' . $dbPath);
+        $pdo->exec('CREATE TABLE articles (id INTEGER PRIMARY KEY, cdate TEXT)');
+        $pdo->exec("INSERT INTO articles VALUES (1, '2024-01-01 12:00:00'), (2, '2024-02-03 15:30:00'), (3, '2024-03-04 00:00:00')");
+    }
+
+    public function testSqlStateContainsQueryAndFileMetadata(): void
+    {
+        if (!extension_loaded('pdo_sqlite')) {
+            self::markTestSkipped('pdo_sqlite extension is not loaded');
+        }
+
+        $dir = $this->createTempDir();
+        $dbPath = $dir . '/test.sqlite';
+        $this->createSqlite($dbPath);
+        $configPath = $this->writeSqlConfig($dir, $dbPath);
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+
+        $state = (new StateStore($configPath . '.state.json'))->load();
+        self::assertSame('sqlite', $state->database['driver'] ?? null);
+        self::assertArrayNotHasKey('password', $state->database ?? []);
+        $articles = $state->sections['articles'];
+        self::assertSame(3, $articles->urlsTotal);
+        self::assertCount(2, $articles->files);
+        self::assertSame('1', $articles->files[0]['id_first']);
+        self::assertSame('2', $articles->files[0]['id_last']);
+        self::assertSame(md5('1,2'), $articles->files[0]['ids_md5']);
+        self::assertSame(2, $articles->files[0]['urls']);
+        self::assertSame('3', $articles->files[1]['id_first']);
+        self::assertSame(md5('3'), $articles->files[1]['ids_md5']);
+        self::assertSame('sql', $articles->source['type'] ?? null);
+        self::assertSame('SELECT id, cdate FROM articles ORDER BY id', $articles->source['data_request'] ?? null);
+        self::assertNotNull($articles->queryFingerprint);
+    }
+
     public function testFreshSqlSectionDoesNotConnectToDatabase(): void
     {
         if (!extension_loaded('pdo_sqlite')) {
@@ -265,48 +384,41 @@ YAML;
 
         $dir = $this->createTempDir();
         $dbPath = $dir . '/test.sqlite';
-        $pdo = new \PDO('sqlite:' . $dbPath);
-        $pdo->exec('CREATE TABLE articles (id INTEGER PRIMARY KEY, cdate TEXT)');
-        $pdo->exec("INSERT INTO articles VALUES (1, '2024-01-01 12:00:00')");
-        $pdo = null;
-
-        $config = <<<YAML
-global_settings:
-  sitehref: 'http://example.test/'
-  sitemaps_href: 'http://example.test/sitemaps/'
-  sitemaps_storage: '{$dir}/out/'
-  sitemaps_mainindex: '\$sitemap.xml'
-  use_gzip: false
-  logging: false
-  include_root_page: 0
-  refresh_interval: '24h'
-database:
-  driver: 'sqlite'
-  hostname: '{$dbPath}'
-sections:
-  articles:
-    source: 'sql'
-    radical: 'articles'
-    sql_count_request: 'SELECT COUNT(id) AS cnt FROM articles'
-    sql_count_value: 'cnt'
-    sql_data_request: 'SELECT id, cdate FROM articles ORDER BY id'
-    sql_data_id: 'id'
-    sql_data_lastmod: 'cdate'
-    url_location: 'articles/%s/'
-YAML;
-        $configPath = $dir . '/config.yaml';
-        file_put_contents($configPath, $config);
+        $this->createSqlite($dbPath);
+        $configPath = $this->writeSqlConfig($dir, $dbPath);
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
         self::assertFileExists($dir . '/out/articles-1.xml');
 
-        // Ломаем БД и путь к ней: при свежем TTL генератор не должен пытаться подключаться
+        // Удаляем БД: при свежем TTL генератор не должен пытаться подключаться
         unlink($dbPath);
-        $brokenConfig = str_replace($dbPath, $dir . '/missing.sqlite', $config);
-        file_put_contents($configPath, $brokenConfig);
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
         self::assertFileExists($dir . '/out/articles-1.xml');
+    }
+
+    public function testDatabaseIdentityChangeInvalidatesSqlState(): void
+    {
+        if (!extension_loaded('pdo_sqlite')) {
+            self::markTestSkipped('pdo_sqlite extension is not loaded');
+        }
+
+        $dir = $this->createTempDir();
+        $dbPath = $dir . '/test.sqlite';
+        $this->createSqlite($dbPath);
+        $configPath = $this->writeSqlConfig($dir, $dbPath);
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+
+        $configText = str_replace("hostname: '{$dbPath}'", "hostname: '{$dir}/other.sqlite'", (string)file_get_contents($configPath));
+        file_put_contents($configPath, $configText);
+
+        // Другая БД должна считаться изменением идентичности и перегенерировать SQL-секцию
+        $this->createSqlite($dir . '/other.sqlite');
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        $state = (new StateStore($configPath . '.state.json'))->load();
+        self::assertSame($dir . '/other.sqlite', $state->database['hostname'] ?? null);
     }
 
     public function testSectionErrorPreservesOldFilesIndexAndState(): void
@@ -330,10 +442,10 @@ YAML;
         self::assertSame($indexBefore, (string)file_get_contents($out . '/sitemap.xml'));
 
         $state = (new StateStore($configPath . '.state.json'))->load();
-        self::assertSame(SectionState::STATUS_ERROR, $state['pages']->status);
-        self::assertSame(['pages-1.xml'], $state['pages']->files);
-        self::assertNotNull($state['pages']->error);
-        self::assertNotNull($state['pages']->lastErrorAt);
+        self::assertSame(SectionState::STATUS_ERROR, $state->sections['pages']->status);
+        self::assertSame(['pages-1.xml'], $state->sections['pages']->fileNames());
+        self::assertNotNull($state->sections['pages']->error);
+        self::assertNotNull($state->sections['pages']->lastErrorAt);
     }
 
     public function testIndexIsBuiltFromStateForUnselectedSections(): void
@@ -349,7 +461,6 @@ YAML;
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
 
-        // Перегенерируем только pages; other должен остаться в индексе из state
         (new Generator(ConfigLoader::load($configPath), new Messenger(false), ['pages'], true))->generate();
 
         $dom = new DOMDocument();
@@ -363,5 +474,18 @@ YAML;
             'http://example.test/sitemaps/other-1.xml',
             'http://example.test/sitemaps/pages-1.xml',
         ], $locs);
+    }
+
+    public function testCustomDateFormat(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeRotationConfig($dir);
+        $configText = str_replace("date_format: 'iso8601'", "date_format: 'Y-m-d'", (string)file_get_contents($configPath));
+        file_put_contents($configPath, $configText);
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+
+        $contents = (string)file_get_contents($dir . '/out/pages-1.xml');
+        self::assertStringContainsString('<lastmod>2024-01-02</lastmod>', $contents);
     }
 }

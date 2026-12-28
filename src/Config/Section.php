@@ -19,9 +19,9 @@ final class Section
      * @param float                $urlPriority приоритет ссылок секции
      * @param string               $urlChangefreq частота обновления
      * @param string               $lastmod    значение lastmod по умолчанию ('NOW()' => текущее время)
-     * @param bool|null            $useGzip    перекрытие глобального use_gzip
-     * @param string|null          $sitemapsStorage перекрытие глобального sitemaps_storage
-     * @param string|null          $siteHref    перекрытие глобального sitehref
+     * @param bool|null            $useGzip    перекрытие output.gzip
+     * @param string|null          $sitemapsStorage перекрытие output.directory
+     * @param string|null          $siteHref    перекрытие global.href
      * @param int|null             $sleepBetweenSections пауза (мс) после секции
      * @param int|null             $sleepBetweenChunks  пауза (мс) между чанками SQL-выборки
      * @param string|null          $filenameMask маска имени файла с %s (без расширения)

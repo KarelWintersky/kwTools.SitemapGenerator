@@ -171,4 +171,43 @@ final class SitemapFileSaverTest extends TestCase
 
         self::assertSame(['pages-1.xml.gz', 'pages-2.xml.gz'], $saver->getIndex());
     }
+
+    public function testFilesMetadataContainsUrlsAndIdsMd5(): void
+    {
+        $dir = $this->createTempDir();
+        $saver = new SitemapFileSaver(
+            storagePath: $dir,
+            domain: 'http://example.test/',
+            name: 'pages',
+            useGzip: false,
+            maxLinks: 2,
+        );
+
+        $saver->push('pages/1/', 1700000000, 101);
+        $saver->push('pages/2/', 1700000000, 102);
+        $saver->push('pages/3/', 1700000000, 103);
+        $saver->stop();
+
+        $meta = $saver->getFilesMetadata();
+        self::assertCount(2, $meta);
+        self::assertSame('pages-1.xml', $meta[0]['name']);
+        self::assertSame(2, $meta[0]['urls']);
+        self::assertSame('101', $meta[0]['id_first']);
+        self::assertSame('102', $meta[0]['id_last']);
+        self::assertSame(md5('101,102'), $meta[0]['ids_md5']);
+        self::assertSame(1, $meta[1]['urls']);
+        self::assertSame('103', $meta[1]['id_first']);
+        self::assertSame('103', $meta[1]['id_last']);
+        self::assertSame(md5('103'), $meta[1]['ids_md5']);
+    }
+
+    public function testCustomDateFormatIsPassedToDate(): void
+    {
+        $dir = $this->createTempDir();
+        $saver = new SitemapFileSaver($dir, 'http://example.test/', 'pages', useGzip: false, dateFormat: 'Y-m-d H:i');
+        $saver->push('pages/1/', '2024-01-02 10:30:00');
+        $saver->stop();
+
+        self::assertStringContainsString('<lastmod>2024-01-02 10:30</lastmod>', (string)file_get_contents($dir . '/pages-1.xml'));
+    }
 }

@@ -12,6 +12,7 @@ final class Messenger
 
     public function __construct(
         private readonly bool $verbose,
+        private readonly bool $logging = false,
         private readonly string $logFile = '',
     ) {
     }
@@ -23,11 +24,15 @@ final class Messenger
 
     /**
      * Выводит сообщение. В обычном режиме печатает только `always`-сообщения.
+     * Запись в лог-файл управляется отдельным флагом logging и не зависит от verbose.
      */
     public function say(string $message, bool $always = false): void
     {
         if ($always || $this->verbose) {
             CLIConsole::say($message);
+        }
+
+        if ($this->logging) {
             $this->log('INFO', $message);
         }
     }
@@ -45,13 +50,17 @@ final class Messenger
     public function warning(string $message): void
     {
         $this->writeStderr('WARNING', $message);
-        $this->log('WARNING', $message);
+        if ($this->logging) {
+            $this->log('WARNING', $message);
+        }
     }
 
     public function error(string $message): void
     {
         $this->writeStderr('ERROR', $message);
-        $this->log('ERROR', $message);
+        if ($this->logging) {
+            $this->log('ERROR', $message);
+        }
     }
 
     private function writeStderr(string $level, string $message): void
@@ -62,7 +71,7 @@ final class Messenger
 
     private function log(string $level, string $message): void
     {
-        if ($this->logFile === '') {
+        if (!$this->logging || $this->logFile === '') {
             return;
         }
 

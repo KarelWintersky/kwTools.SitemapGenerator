@@ -53,7 +53,7 @@ final class FileProvider implements DataProviderInterface
                 $location = sprintf($this->section->urlLocation, $value);
                 $location = preg_replace('#/+#', '/', $location) ?? $location;
 
-                yield [$location, $lastmod];
+                yield [$location, $lastmod, null];
             }
         } finally {
             fclose($handle);

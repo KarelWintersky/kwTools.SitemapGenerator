@@ -14,16 +14,16 @@ final class SitemapIndexWriter
      * @param string             $fsIndexLocation  путь к файлу индекса
      * @param array<int, string> $files            список имён файлов sitemap
      * @param int|string         $lastmod          дата модификации (unix-таймштамп или строка)
-     * @param string             $dateFormatType   'iso8601' | иное => Y-m-d
+     * @param string             $dateFormat       'iso8601' | любой формат date()
      */
     public static function write(
         string $wwwLocation,
         string $fsIndexLocation,
         array $files,
         int|string $lastmod = 'Today',
-        string $dateFormatType = 'YMD',
+        string $dateFormat = 'iso8601',
     ): void {
-        $format = ($dateFormatType === 'iso8601') ? 'c' : 'Y-m-d';
+        $format = SitemapFileSaver::normalizeDateFormat($dateFormat);
 
         $indexWriter = new XMLWriter();
         $indexWriter->openMemory();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arris\SitemapGenerator;
 
 use Arris\SitemapGenerator\Config\Config;
+use Arris\SitemapGenerator\Config\ConfigRules;
 use Arris\SitemapGenerator\Config\DatabaseSettings;
 use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Database\ConnectionFactory;
@@ -18,6 +19,7 @@ use Arris\SitemapGenerator\Sitemap\Provider\SqlProvider;
 use Arris\SitemapGenerator\Sitemap\SitemapFileSaver;
 use Arris\SitemapGenerator\Sitemap\SitemapIndexWriter;
 use Arris\SitemapGenerator\State\SectionState;
+use Arris\SitemapGenerator\State\State;
 use Arris\SitemapGenerator\State\StateStore;
 
 final class Generator
@@ -49,8 +51,13 @@ final class Generator
 
             $this->messenger->info("<strong>Generating sitemap</strong>");
 
-            $stateStore = new StateStore($this->resolveStatePath());
-            $state = $stateStore->load();
+            $stateEnabled = ConfigRules::isStateEnabled($this->config);
+            $stateStore = $stateEnabled ? new StateStore($this->resolveStatePath()) : null;
+            $loadedState = $stateStore !== null ? $stateStore->load() : new State();
+
+            $sectionStates = $loadedState->sections;
+            $storedDatabase = $loadedState->database;
+            $currentDatabase = ConfigRules::databaseIdentity($this->config);
 
             $allSections = $this->getConfiguredSections();
             $sections = $this->selectSections($allSections);
@@ -60,10 +67,18 @@ final class Generator
             $dueSections = [];
 
             foreach ($sections as $section) {
-                $sectionState = $state[$section->name] ?? null;
+                $sectionState = $sectionStates[$section->name] ?? null;
                 $forceThis = $this->force || isset($forceSectionMap[$section->name]);
 
-                if ($this->isSectionDue($section, $sectionState, $forceThis, $now)) {
+                if ($this->isSectionDue(
+                    $section,
+                    $sectionState,
+                    $forceThis,
+                    $now,
+                    $storedDatabase,
+                    $currentDatabase,
+                    $stateEnabled
+                )) {
                     $dueSections[] = $section;
                 } else {
                     $nextRun = $sectionState->nextRunAt ?? 'unknown';
@@ -80,21 +95,25 @@ final class Generator
                 $this->connectIfNeeded($dueSections);
 
                 foreach ($dueSections as $section) {
-                    $oldState = $state[$section->name] ?? null;
+                    $oldState = $sectionStates[$section->name] ?? null;
                     $this->messenger->info("<font color='yellow'>[{$section->name}]</font>");
 
                     try {
-                        [$files] = $this->processSection($section);
+                        $sourceInfo = $this->buildSourceInfo($section);
+                        [$files, $urlsTotal] = $this->processSection($section);
                         $nowIso = date('c');
-                        $interval = $this->effectiveRefreshInterval($section);
+                        $interval = ConfigRules::effectiveRefreshInterval($this->config, $section);
                         $nextRunAt = $interval > 0 ? date('c', time() + $interval) : null;
 
-                        $state[$section->name] = new SectionState(
+                        $sectionStates[$section->name] = new SectionState(
                             status: SectionState::STATUS_OK,
                             generatedAt: $nowIso,
                             nextRunAt: $nextRunAt,
-                            configHash: $this->computeSectionConfigHash($section),
+                            configHash: $this->computeSectionConfigHash($section, $sourceInfo),
+                            queryFingerprint: $this->computeQueryFingerprint($section, $sourceInfo),
+                            source: $sourceInfo,
                             files: $files,
+                            urlsTotal: $urlsTotal,
                             offset: $this->effectiveOffset($section),
                             limit: $this->effectiveLimit($section),
                             startingSuffix: $this->effectiveStartingSuffix($section),
@@ -106,12 +125,15 @@ final class Generator
                         $stateChanged = true;
                     } catch (\Throwable $e) {
                         $nowIso = date('c');
-                        $state[$section->name] = new SectionState(
+                        $sectionStates[$section->name] = new SectionState(
                             status: SectionState::STATUS_ERROR,
                             generatedAt: $oldState?->generatedAt,
                             nextRunAt: $oldState?->nextRunAt,
                             configHash: $oldState !== null ? $oldState->configHash : '',
+                            queryFingerprint: $oldState?->queryFingerprint,
+                            source: $oldState !== null ? $oldState->source : [],
                             files: $oldState !== null ? $oldState->files : [],
+                            urlsTotal: $oldState !== null ? $oldState->urlsTotal : 0,
                             offset: $oldState?->offset,
                             limit: $oldState?->limit,
                             startingSuffix: $oldState?->startingSuffix,
@@ -128,7 +150,7 @@ final class Generator
                 $this->connector = null;
             }
 
-            $indexOfSitemapFiles = $this->collectIndexFiles($allSections, $state);
+            $indexOfSitemapFiles = $this->collectIndexFiles($allSections, $sectionStates);
             $mainIndexPath = $this->resolveMainindexPath();
             $needIndexWrite = $dueSections !== [] || !is_file($mainIndexPath);
 
@@ -142,8 +164,8 @@ final class Generator
                 $this->messenger->info('Nothing to do: all sections are up to date.');
             }
 
-            if ($stateChanged) {
-                $stateStore->save($state);
+            if ($stateStore !== null && $stateChanged) {
+                $stateStore->save(new State($sectionStates, $currentDatabase));
             }
 
             $this->messenger->info("<strong>Finished.</strong>");
@@ -175,11 +197,11 @@ final class Generator
 
     private function resolveMainindexPath(): string
     {
-        $mainindex = $this->config->global->sitemapsMainindex;
+        $mainindex = $this->config->global->outputIndexFile;
         if (str_starts_with($mainindex, '$')) {
             $mainindex = str_replace(
                 '$',
-                rtrim($this->config->global->sitemapsStorage, '/\\') . '/',
+                rtrim($this->config->global->outputDirectory, '/\\') . '/',
                 $mainindex
             );
         }
@@ -202,33 +224,54 @@ final class Generator
         return $section->startingSuffix ?? $this->config->global->startingSuffix;
     }
 
-    private function effectiveRefreshInterval(Section $section): int
-    {
-        return $section->refreshInterval ?? $this->config->global->refreshInterval;
-    }
-
-    private function effectiveSqlFetchMode(Section $section): string
-    {
-        $mode = $section->sqlFetchMode
-            ?? ($this->config->database !== null
-                ? $this->config->database->sqlFetchMode
-                : DatabaseSettings::DEFAULT_SQL_FETCH_MODE);
-        if ($mode !== 'auto') {
-            return $mode;
-        }
-
-        $driver = $this->config->database !== null
-            ? $this->config->database->driver
-            : DatabaseSettings::DEFAULT_DRIVER;
-        return $driver === 'pgsql' ? SqlProvider::FETCH_MODE_CHUNKS : SqlProvider::FETCH_MODE_STREAM;
-    }
-
     private function effectiveStorageDir(Section $section): string
     {
-        return rtrim($section->sitemapsStorage ?? $this->config->global->sitemapsStorage, '/\\');
+        return rtrim($section->sitemapsStorage ?? $this->config->global->outputDirectory, '/\\');
     }
 
-    private function computeSectionConfigHash(Section $section): string
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildSourceInfo(Section $section): array
+    {
+        if ($section->source === Section::SOURCE_SQL) {
+            $raw = $section->raw;
+            return [
+                'type' => 'sql',
+                'sql_fetch_mode' => ConfigRules::effectiveSqlFetchMode($this->config, $section),
+                'data_request' => $raw['sql_data_request'] ?? '',
+                'count_request' => $raw['sql_count_request'] ?? null,
+                'count_value' => $raw['sql_count_value'] ?? null,
+                'data_id' => $raw['sql_data_id'] ?? '',
+                'data_lastmod' => $raw['sql_data_lastmod'] ?? '',
+                'offset' => $this->effectiveOffset($section),
+                'limit' => $this->effectiveLimit($section),
+            ];
+        }
+
+        if ($section->source === Section::SOURCE_FILE) {
+            $path = ConfigRules::resolveFileSourcePath($section, $this->config->configDir);
+            $exists = is_file($path);
+            $mtime = $exists ? @filemtime($path) : false;
+            $size = $exists ? @filesize($path) : false;
+            $md5 = $exists ? @md5_file($path) : false;
+
+            return [
+                'type' => 'file',
+                'path' => $path,
+                'mtime' => $mtime !== false ? $mtime : null,
+                'size' => $size !== false ? $size : null,
+                'md5' => $md5 !== false ? $md5 : null,
+            ];
+        }
+
+        return ['type' => $section->source];
+    }
+
+    /**
+     * @param array<string, mixed> $sourceInfo
+     */
+    private function computeSectionConfigHash(Section $section, array $sourceInfo): string
     {
         $global = $this->config->global;
 
@@ -244,23 +287,24 @@ final class Generator
             'name' => $section->name,
             'source' => $section->source,
             'raw' => $raw,
+            'source_info' => $sourceInfo,
             'radical' => $section->radical,
             'url_location' => $section->urlLocation,
             'url_priority' => $section->urlPriority,
             'url_changefreq' => $section->urlChangefreq,
             'lastmod' => $section->lastmod,
-            'storage' => $section->sitemapsStorage ?? $global->sitemapsStorage,
-            'site_href' => $section->siteHref ?? $global->sitehref,
-            'use_gzip' => $section->useGzip ?? $global->useGzip,
+            'storage' => $section->sitemapsStorage ?? $global->outputDirectory,
+            'site_href' => $section->siteHref ?? $global->href,
+            'use_gzip' => $section->useGzip ?? $global->outputGzip,
             'filename_mask' => $section->filenameMask,
             'leading_zero' => $section->leadingZero ?? $global->leadingZero,
             'offset' => $this->effectiveOffset($section),
             'limit' => $this->effectiveLimit($section),
             'starting_suffix' => $this->effectiveStartingSuffix($section),
-            'limit_urls' => $global->limitUrls,
-            'limit_bytes' => $global->limitBytes,
-            'date_format' => $global->dateFormatType,
-            'separator' => $global->sitemapsFilenameSeparator,
+            'urls_per_file' => $global->urlsPerFile,
+            'bytes_per_file' => $global->bytesPerFile,
+            'date_format' => $global->outputDateFormat,
+            'separator' => $global->outputFilenameSeparator,
         ];
 
         return hash(
@@ -269,9 +313,35 @@ final class Generator
         );
     }
 
-    private function isSectionDue(Section $section, ?SectionState $state, bool $force, int $now): bool
+    /**
+     * @param array<string, mixed> $sourceInfo
+     */
+    private function computeQueryFingerprint(Section $section, array $sourceInfo): ?string
     {
-        if ($force) {
+        if ($section->source !== Section::SOURCE_SQL) {
+            return null;
+        }
+
+        return hash(
+            'sha256',
+            json_encode($sourceInfo, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+        );
+    }
+
+    /**
+     * @param array<string, string>|null $storedDatabase
+     * @param array<string, string>|null $currentDatabase
+     */
+    private function isSectionDue(
+        Section $section,
+        ?SectionState $state,
+        bool $force,
+        int $now,
+        ?array $storedDatabase,
+        ?array $currentDatabase,
+        bool $stateEnabled,
+    ): bool {
+        if (!$stateEnabled || $force) {
             return true;
         }
 
@@ -279,18 +349,23 @@ final class Generator
             return true;
         }
 
-        if ($state->configHash !== $this->computeSectionConfigHash($section)) {
+        if ($section->source === Section::SOURCE_SQL && $storedDatabase != $currentDatabase) {
+            return true;
+        }
+
+        $sourceInfo = $this->buildSourceInfo($section);
+        if ($state->configHash !== $this->computeSectionConfigHash($section, $sourceInfo)) {
             return true;
         }
 
         $storageDir = $this->effectiveStorageDir($section);
-        foreach ($state->files as $file) {
+        foreach ($state->fileNames() as $file) {
             if (!is_file($storageDir . DIRECTORY_SEPARATOR . $file)) {
                 return true;
             }
         }
 
-        $interval = $this->effectiveRefreshInterval($section);
+        $interval = ConfigRules::effectiveRefreshInterval($this->config, $section);
         if ($interval <= 0) {
             return true;
         }
@@ -304,8 +379,8 @@ final class Generator
     }
 
     /**
-     * @param array<int, Section>           $sections
-     * @param array<string, SectionState>   $state
+     * @param array<int, Section>         $sections
+     * @param array<string, SectionState> $state
      * @return array<int, string>
      */
     private function collectIndexFiles(array $sections, array $state): array
@@ -323,7 +398,7 @@ final class Generator
             }
 
             $storageDir = $this->effectiveStorageDir($section);
-            foreach ($sectionState->files as $file) {
+            foreach ($sectionState->fileNames() as $file) {
                 if (isset($seen[$file])) {
                     continue;
                 }
@@ -346,7 +421,7 @@ final class Generator
     private function acquireLock()
     {
         $lockPath = rtrim(sys_get_temp_dir(), '/\\')
-            . '/sitemapgenerator-' . md5($this->config->global->sitemapsMainindex) . '.lock';
+            . '/sitemapgenerator-' . md5($this->config->global->outputIndexFile) . '.lock';
 
         $handle = @fopen($lockPath, 'c');
         if ($handle === false) {
@@ -375,18 +450,21 @@ final class Generator
     }
 
     /**
-     * @param array<int, string> $newFiles
+     * @param array<int, array{name: string, urls: int, id_first: string|null, id_last: string|null, ids_md5: string|null}> $newFiles
      */
     private function cleanupStaleFiles(Section $section, array $newFiles, ?SectionState $oldState): void
     {
         $global = $this->config->global;
         $storageDir = $this->effectiveStorageDir($section);
-        $newSet = array_flip($newFiles);
+        $newSet = [];
+        foreach ($newFiles as $file) {
+            $newSet[$file['name']] = true;
+        }
 
-        $candidates = $oldState !== null ? $oldState->files : [];
+        $candidates = $oldState !== null ? $oldState->fileNames() : [];
         if ($oldState === null) {
             $mask = $section->filenameMask
-                ?? ($section->radical . $global->sitemapsFilenameSeparator . '%s');
+                ?? ($section->radical . $global->outputFilenameSeparator . '%s');
             $pattern = '/^' . str_replace('%s', '\d+', preg_quote($mask, '/')) . '\.xml(?:\.gz)?$/';
 
             $entries = @scandir($storageDir);
@@ -418,14 +496,11 @@ final class Generator
     {
         $sections = $this->config->sections;
 
-        $includeRootPage = $this->config->global->includeRootPage;
-        if ($includeRootPage) {
-            $radical = is_string($includeRootPage) ? $includeRootPage : 'root';
-
+        if ($this->config->global->rootPageEnabled) {
             $sections[] = Section::fromArray('root', [
                 'enabled' => 1,
                 'source' => Section::SOURCE_ROOT,
-                'radical' => $radical,
+                'radical' => $this->config->global->rootPageFilePrefix,
                 'url_location' => '%s',
                 'url_priority' => 1,
                 'url_changefreq' => 'always',
@@ -516,23 +591,23 @@ final class Generator
     }
 
     /**
-     * @return array{0: array<int, string>, 1: int}
+     * @return array{0: array<int, array{name: string, urls: int, id_first: string|null, id_last: string|null, ids_md5: string|null}>, 1: int}
      */
     private function processSection(Section $section): array
     {
         $global = $this->config->global;
 
         $saver = new SitemapFileSaver(
-            storagePath: $section->sitemapsStorage ?? $global->sitemapsStorage,
-            domain: $section->siteHref ?? $global->sitehref,
+            storagePath: $section->sitemapsStorage ?? $global->outputDirectory,
+            domain: $section->siteHref ?? $global->href,
             name: $section->radical,
-            separator: $global->sitemapsFilenameSeparator,
+            separator: $global->outputFilenameSeparator,
             priority: $section->urlPriority,
             changefreq: $section->urlChangefreq,
-            useGzip: $section->useGzip ?? $global->useGzip,
-            maxSize: $global->limitBytes,
-            maxLinks: $global->limitUrls,
-            dateFormatType: $global->dateFormatType,
+            useGzip: $section->useGzip ?? $global->outputGzip,
+            maxSize: $global->bytesPerFile,
+            maxLinks: $global->urlsPerFile,
+            dateFormat: $global->outputDateFormat,
             filenameMask: $section->filenameMask,
             leadingZero: $section->leadingZero ?? $global->leadingZero,
             startingSuffix: $this->effectiveStartingSuffix($section),
@@ -542,15 +617,18 @@ final class Generator
 
         $count = 0;
         $start = microtime(true);
-        foreach ($provider->yieldUrls() as [$location, $lastmod]) {
-            $saver->push($location, $lastmod);
+        foreach ($provider->yieldUrls() as $urlData) {
+            $location = (string)$urlData[0];
+            $lastmod = $urlData[1] ?? null;
+            $id = $urlData[2] ?? null;
+            $saver->push($location, $lastmod, $id);
             $count++;
         }
 
         $files = [];
         if ($count > 0) {
             $saver->stop();
-            $files = $saver->getIndex();
+            $files = $saver->getFilesMetadata();
         }
 
         $this->messenger->info(
@@ -577,12 +655,12 @@ final class Generator
                     "Section [{$section->name}] uses SQL source but no database connection available"
                 ),
                 section: $section,
-                limitUrls: $this->config->global->limitUrls,
+                limitUrls: $this->config->global->urlsPerFile,
                 sleepBetweenChunks: $section->sleepBetweenChunks ?? $globalSleepChunks,
                 messenger: $this->messenger,
                 offset: $this->effectiveOffset($section),
                 limit: $this->effectiveLimit($section),
-                fetchMode: $this->effectiveSqlFetchMode($section),
+                fetchMode: ConfigRules::effectiveSqlFetchMode($this->config, $section),
             ),
             Section::SOURCE_FILE => new FileProvider($section, $this->config->configDir),
             Section::SOURCE_ROOT => new RootProvider(),
@@ -600,10 +678,10 @@ final class Generator
         $global = $this->config->global;
 
         SitemapIndexWriter::write(
-            wwwLocation: $global->sitemapsHref,
+            wwwLocation: $global->outputPublicHref,
             fsIndexLocation: $this->resolveMainindexPath(),
             files: $indexOfSitemapFiles,
-            dateFormatType: $global->dateFormatType,
+            dateFormat: $global->outputDateFormat,
         );
 
         $this->messenger->info("+ Generated sitemap index (".count($indexOfSitemapFiles)." files).");

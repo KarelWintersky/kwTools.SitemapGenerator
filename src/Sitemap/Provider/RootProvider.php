@@ -10,6 +10,6 @@ final class RootProvider implements DataProviderInterface
 {
     public function yieldUrls(): Generator
     {
-        yield ['', null];
+        yield ['', null, null];
     }
 }

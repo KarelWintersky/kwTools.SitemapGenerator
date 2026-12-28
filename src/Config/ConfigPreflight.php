@@ -15,22 +15,22 @@ final class ConfigPreflight
     {
         $global = $config->global;
 
-        $this->ensureWritableDirectory($global->sitemapsStorage, 'global_settings.sitemaps_storage');
+        $this->ensureWritableDirectory($global->outputDirectory, 'output.directory');
 
-        $mainIndexPath = $global->sitemapsMainindex;
-        if (str_starts_with($mainIndexPath, '$')) {
-            $mainIndexPath = str_replace('$', rtrim($global->sitemapsStorage, '/\\') . '/', $mainIndexPath);
+        $indexFilePath = $global->outputIndexFile;
+        if (str_starts_with($indexFilePath, '$')) {
+            $indexFilePath = str_replace('$', rtrim($global->outputDirectory, '/\\') . '/', $indexFilePath);
         }
-        if (is_dir($mainIndexPath)) {
-            throw new ConfigException("Path for 'sitemaps_mainindex' is a directory: {$mainIndexPath}");
+        if (is_dir($indexFilePath)) {
+            throw new ConfigException("Path for 'output.index_file' is a directory: {$indexFilePath}");
         }
-        $this->ensureWritableDirectory(dirname($mainIndexPath), 'sitemaps_mainindex');
+        $this->ensureWritableDirectory(dirname($indexFilePath), 'output.index_file');
 
-        if ($global->stateFile !== '') {
+        if (ConfigRules::isStateEnabled($config) && $global->stateFile !== '') {
             if (is_dir($global->stateFile)) {
                 throw new ConfigException("State file path is a directory: {$global->stateFile}");
             }
-            $this->ensureWritableDirectory(dirname($global->stateFile), 'state_file');
+            $this->ensureWritableDirectory(dirname($global->stateFile), 'global.state_file');
         }
 
         foreach ($config->sections as $section) {
@@ -46,10 +46,7 @@ final class ConfigPreflight
             }
 
             if ($section->source === Section::SOURCE_FILE) {
-                $filename = $this->resolveFilename(
-                    (string)$section->raw['filename'],
-                    $config->configDir
-                );
+                $filename = ConfigRules::resolveFileSourcePath($section, $config->configDir);
 
                 if (!is_file($filename) || !is_readable($filename)) {
                     throw new ConfigException(
@@ -58,19 +55,6 @@ final class ConfigPreflight
                 }
             }
         }
-    }
-
-    private function resolveFilename(string $filename, string $configDir): string
-    {
-        if (str_contains($filename, '$')) {
-            return str_replace('$', $configDir, $filename);
-        }
-
-        if (!str_starts_with($filename, '/') && !preg_match('#^[A-Za-z]:[\\\\/]#', $filename)) {
-            return rtrim($configDir, '/\\') . '/' . $filename;
-        }
-
-        return $filename;
     }
 
     private function ensureWritableDirectory(string $directory, string $option): void

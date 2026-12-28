@@ -6,6 +6,7 @@ namespace Arris\SitemapGenerator\Tests;
 
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
 use Arris\SitemapGenerator\State\SectionState;
+use Arris\SitemapGenerator\State\State;
 use Arris\SitemapGenerator\State\StateStore;
 
 final class StateStoreTest extends TestCase
@@ -15,42 +16,63 @@ final class StateStoreTest extends TestCase
         $dir = $this->createTempDir();
         $store = new StateStore($dir . '/missing.json');
 
-        self::assertSame([], $store->load());
+        $loaded = $store->load();
+        self::assertSame([], $loaded->sections);
+        self::assertNull($loaded->database);
     }
 
     public function testSaveAndLoadRoundTrip(): void
     {
         $dir = $this->createTempDir();
         $store = new StateStore($dir . '/state.json');
-        $state = [
-            'pages' => new SectionState(
-                status: SectionState::STATUS_OK,
-                generatedAt: '2026-12-25T12:00:00+00:00',
-                nextRunAt: '2026-12-26T12:00:00+00:00',
-                configHash: 'abc',
-                files: ['pages-1.xml.gz', 'pages-2.xml.gz'],
-                offset: 10,
-                limit: 100,
-                startingSuffix: 0,
-            ),
-        ];
+        $state = new State(
+            [
+                'pages' => new SectionState(
+                    status: SectionState::STATUS_OK,
+                    generatedAt: '2026-12-25T12:00:00+00:00',
+                    nextRunAt: '2026-12-26T12:00:00+00:00',
+                    configHash: 'abc',
+                    queryFingerprint: 'qf',
+                    source: ['type' => 'sql', 'data_request' => 'SELECT ...'],
+                    files: [[
+                        'name' => 'pages-1.xml.gz',
+                        'urls' => 50000,
+                        'id_first' => '1',
+                        'id_last' => '50000',
+                        'ids_md5' => md5('seed'),
+                    ]],
+                    urlsTotal: 50000,
+                    offset: 10,
+                    limit: 100,
+                    startingSuffix: 0,
+                ),
+            ],
+            [
+                'driver' => 'mysql',
+                'hostname' => 'localhost',
+                'port' => '3306',
+                'database' => 'example',
+                'username' => 'user',
+            ]
+        );
 
         $store->save($state);
         $loaded = $store->load();
 
-        self::assertArrayHasKey('pages', $loaded);
-        self::assertSame(SectionState::STATUS_OK, $loaded['pages']->status);
-        self::assertSame(['pages-1.xml.gz', 'pages-2.xml.gz'], $loaded['pages']->files);
-        self::assertSame(10, $loaded['pages']->offset);
-        self::assertSame(100, $loaded['pages']->limit);
-        self::assertSame(0, $loaded['pages']->startingSuffix);
-        self::assertSame(1700000000, (new SectionState(
-            status: 'ok',
-            generatedAt: '2023-11-14T22:13:20+00:00',
-            nextRunAt: null,
-            configHash: '',
-            files: []
-        ))->generatedAtTimestamp());
+        self::assertArrayHasKey('pages', $loaded->sections);
+        $pages = $loaded->sections['pages'];
+        self::assertSame(SectionState::STATUS_OK, $pages->status);
+        self::assertSame(['pages-1.xml.gz'], $pages->fileNames());
+        self::assertSame(50000, $pages->files[0]['urls']);
+        self::assertSame('1', $pages->files[0]['id_first']);
+        self::assertSame('50000', $pages->files[0]['id_last']);
+        self::assertSame(md5('seed'), $pages->files[0]['ids_md5']);
+        self::assertSame(50000, $pages->urlsTotal);
+        self::assertSame(10, $pages->offset);
+        self::assertSame(100, $pages->limit);
+        self::assertSame(0, $pages->startingSuffix);
+        self::assertSame('mysql', $loaded->database['driver'] ?? null);
+        self::assertSame('3306', $loaded->database['port'] ?? null);
     }
 
     public function testCorruptedJsonThrows(): void
@@ -65,15 +87,20 @@ final class StateStoreTest extends TestCase
         $store->load();
     }
 
-    public function testUnsupportedVersionThrows(): void
+    public function testOldVersionIsTreatedAsEmptyState(): void
     {
         $dir = $this->createTempDir();
         $path = $dir . '/state.json';
-        file_put_contents($path, json_encode(['version' => 999, 'sections' => []]));
+        file_put_contents($path, json_encode([
+            'version' => 1,
+            'sections' => [
+                'pages' => ['status' => 'ok', 'files' => ['pages-1.xml']],
+            ],
+        ]));
         $store = new StateStore($path);
 
-        $this->expectException(SitemapGeneratorException::class);
-        $this->expectExceptionMessage('Unsupported state file version');
-        $store->load();
+        $loaded = $store->load();
+        self::assertSame([], $loaded->sections);
+        self::assertNull($loaded->database);
     }
 }

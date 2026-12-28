@@ -8,17 +8,20 @@ use Arris\SitemapGenerator\Config\ConfigLoader;
 use Arris\SitemapGenerator\Config\ConfigValidator;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Yaml\Yaml;
 
 final class ConfigValidatorTest extends TestCase
 {
     private function baseConfig(array $section = [], array $extra = []): array
     {
         return array_replace_recursive([
-            'global_settings' => [
-                'sitehref' => 'http://example.test/',
-                'sitemaps_href' => 'http://example.test/sitemaps/',
-                'sitemaps_storage' => '/tmp/sitemaps/',
-                'sitemaps_mainindex' => '$sitemap.xml',
+            'global' => [
+                'href' => 'http://example.test/',
+            ],
+            'output' => [
+                'directory' => '/tmp/sitemaps/',
+                'public_href' => 'http://example.test/sitemaps/',
+                'index_file' => '$sitemap.xml',
             ],
             'sections' => [
                 'pages' => array_replace([
@@ -28,6 +31,29 @@ final class ConfigValidatorTest extends TestCase
                 ], $section),
             ],
         ], $extra);
+    }
+
+    private function sqlSectionConfig(string $driver = 'sqlite', array $databaseExtra = [], array $section = []): array
+    {
+        $database = array_replace([
+            'driver' => $driver,
+            'hostname' => $driver === 'sqlite' ? '/tmp/test.sqlite' : 'localhost',
+            'database' => 'example',
+            'username' => 'user',
+        ], $databaseExtra);
+
+        $sqlSection = array_replace([
+            'source' => 'sql',
+            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+            'sql_data_id' => 'id',
+            'sql_data_lastmod' => 'cdate',
+            'url_location' => 'articles/%s/',
+        ], $section);
+
+        return $this->baseConfig([], [
+            'database' => $database,
+            'sections' => ['articles' => $sqlSection],
+        ]);
     }
 
     public function testExampleConfigIsValid(): void
@@ -44,29 +70,99 @@ final class ConfigValidatorTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    public function testNewOptionsAreOptionalAndParsed(): void
+    public function testDefaultsPreserveOldBehaviour(): void
     {
         $dir = $this->createTempDir();
-        $config = $this->baseConfig(['offset' => '10', 'limit' => '100', 'leading_zero' => '3', 'starting_suffix' => '0', 'filename_mask' => 'p-%s', 'refresh_interval' => '24h'], [
-            'global_settings' => [
-                'state_file' => '$/state.json',
-                'offset' => 5,
-                'limit' => 500,
-                'leading_zero' => 2,
-                'starting_suffix' => 1,
-                'refresh_interval' => '10m',
-            ],
-        ]);
-        $configPath = $dir . '/config.yaml';
-        file_put_contents($configPath, \Symfony\Component\Yaml\Yaml::dump($config, 10));
+        $configPath = $dir . '/my.yaml';
+        file_put_contents($configPath, Yaml::dump($this->baseConfig(), 10));
+
         $loaded = ConfigLoader::load($configPath);
+        $global = $loaded->global;
+
+        self::assertSame('http://example.test/', $global->href);
+        self::assertFalse($global->verbose);
+        self::assertFalse($global->logging);
+        self::assertSame('', $global->logFile);
+        self::assertSame($configPath . '.state.json', $global->stateFile);
+        self::assertFalse($global->stateFileExplicit);
+        self::assertSame('-', $global->outputFilenameSeparator);
+        self::assertTrue($global->outputGzip);
+        self::assertSame('iso8601', $global->outputDateFormat);
+        self::assertSame(50000, $global->urlsPerFile);
+        self::assertSame(52428800, $global->bytesPerFile);
+        self::assertSame(0, $global->sleepBetweenSections);
+        self::assertSame(0, $global->sleepBetweenChunks);
+        self::assertSame(0, $global->leadingZero);
+        self::assertSame(0, $global->offset);
+        self::assertSame(0, $global->limit);
+        self::assertSame(1, $global->startingSuffix);
+        self::assertSame(0, $global->refreshInterval);
+        self::assertFalse($global->rootPageEnabled);
+        self::assertSame('root', $global->rootPageFilePrefix);
+    }
+
+    public function testNewOptionsAreParsed(): void
+    {
+        $dir = $this->createTempDir();
+        $config = $this->baseConfig(
+            ['offset' => '10', 'limit' => '100', 'leading_zero' => '3', 'starting_suffix' => '0', 'filename_mask' => 'p-%s', 'refresh_interval' => '24h'],
+            [
+                'global' => [
+                    'state_file' => '$/state.json',
+                    'verbose' => true,
+                    'logging' => true,
+                    'log_file' => '/tmp/sitemap.log',
+                    'offset' => 5,
+                    'limit' => 500,
+                    'leading_zero' => 2,
+                    'starting_suffix' => 1,
+                    'refresh_interval' => '10m',
+                ],
+                'output' => [
+                    'filename_separator' => '_',
+                    'gzip' => false,
+                    'date_format' => 'Y-m-d H:i',
+                ],
+                'limits' => [
+                    'urls_per_file' => 1000,
+                    'bytes_per_file' => '2m',
+                ],
+                'sleep' => [
+                    'between_sections' => 100,
+                    'between_chunks' => 200,
+                ],
+                'root_page' => [
+                    'enabled' => true,
+                    'file_prefix' => 'main',
+                ],
+            ]
+        );
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, Yaml::dump($config, 10));
+
+        $loaded = ConfigLoader::load($configPath);
+        $global = $loaded->global;
         $section = $loaded->sections[0];
 
-        self::assertSame($dir . '/state.json', $loaded->global->stateFile);
-        self::assertSame(5, $loaded->global->offset);
-        self::assertSame(500, $loaded->global->limit);
-        self::assertSame(2, $loaded->global->leadingZero);
-        self::assertSame(600, $loaded->global->refreshInterval);
+        self::assertSame($dir . '/state.json', $global->stateFile);
+        self::assertTrue($global->stateFileExplicit);
+        self::assertTrue($global->verbose);
+        self::assertTrue($global->logging);
+        self::assertSame('/tmp/sitemap.log', $global->logFile);
+        self::assertSame('_', $global->outputFilenameSeparator);
+        self::assertFalse($global->outputGzip);
+        self::assertSame('Y-m-d H:i', $global->outputDateFormat);
+        self::assertSame(1000, $global->urlsPerFile);
+        self::assertSame(2 * 1024 * 1024, $global->bytesPerFile);
+        self::assertSame(100, $global->sleepBetweenSections);
+        self::assertSame(200, $global->sleepBetweenChunks);
+        self::assertSame(5, $global->offset);
+        self::assertSame(500, $global->limit);
+        self::assertSame(2, $global->leadingZero);
+        self::assertSame(600, $global->refreshInterval);
+        self::assertTrue($global->rootPageEnabled);
+        self::assertSame('main', $global->rootPageFilePrefix);
+
         self::assertSame(10, $section->offset);
         self::assertSame(100, $section->limit);
         self::assertSame(3, $section->leadingZero);
@@ -75,20 +171,47 @@ final class ConfigValidatorTest extends TestCase
         self::assertSame(86400, $section->refreshInterval);
     }
 
-    public function testDefaultStateFileIsConfigNamePlusStateJson(): void
+    public function testOutputUseGzipLegacyFallbackAndWarning(): void
     {
         $dir = $this->createTempDir();
-        $configPath = $dir . '/my.yaml';
-        file_put_contents($configPath, \Symfony\Component\Yaml\Yaml::dump($this->baseConfig(), 10));
+        $config = $this->baseConfig([], [
+            'output' => ['use_gzip' => false],
+        ]);
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, Yaml::dump($config, 10));
 
         $loaded = ConfigLoader::load($configPath);
+        self::assertFalse($loaded->global->outputGzip);
+        self::assertNotEmpty($loaded->validationWarnings);
+        self::assertStringContainsString('output.use_gzip', $loaded->validationWarnings[0]);
 
-        self::assertSame($configPath . '.state.json', $loaded->global->stateFile);
-        self::assertSame(0, $loaded->global->limit);
-        self::assertSame(0, $loaded->global->offset);
-        self::assertSame(0, $loaded->global->leadingZero);
-        self::assertSame(1, $loaded->global->startingSuffix);
-        self::assertSame(0, $loaded->global->refreshInterval);
+        $config['output']['gzip'] = true;
+        file_put_contents($configPath, Yaml::dump($config, 10));
+        $loaded = ConfigLoader::load($configPath);
+        self::assertTrue($loaded->global->outputGzip);
+        self::assertNotEmpty($loaded->validationWarnings);
+    }
+
+    public function testLoggingRequiresLogFile(): void
+    {
+        $config = $this->baseConfig([], [
+            'global' => ['logging' => true],
+        ]);
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Option 'global.logging' requires a non-empty 'global.log_file'");
+        (new ConfigValidator())->validate($config);
+    }
+
+    public function testOldGlobalSettingsSectionIsRejected(): void
+    {
+        $config = $this->baseConfig();
+        $config['global_settings'] = ['sitehref' => 'http://example.test/'];
+        unset($config['global']);
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Missing required section 'global'");
+        (new ConfigValidator())->validate($config);
     }
 
     public function testDisabledBrokenSectionIsIgnored(): void
@@ -118,43 +241,117 @@ final class ConfigValidatorTest extends TestCase
     {
         return [
             'missing global' => [
-                static fn(array $c): array => array_diff_key($c, ['global_settings' => true]),
-                "Missing required section 'global_settings'",
+                static fn(array $c): array => array_diff_key($c, ['global' => true]),
+                "Missing required section 'global'",
             ],
-            'missing sitehref' => [
+            'missing href' => [
                 static function (array $c): array {
-                    unset($c['global_settings']['sitehref']);
+                    unset($c['global']['href']);
                     return $c;
                 },
-                "Missing required option 'sitehref'",
+                "Missing required option 'href' in 'global'",
             ],
-            'limit_urls zero' => [
+            'missing output' => [
+                static fn(array $c): array => array_diff_key($c, ['output' => true]),
+                "Missing required section 'output'",
+            ],
+            'missing output directory' => [
                 static function (array $c): array {
-                    $c['global_settings']['limit_urls'] = 0;
+                    unset($c['output']['directory']);
                     return $c;
                 },
-                "'limit_urls' must be in range",
+                "Missing required option 'directory' in 'output'",
             ],
-            'limit_urls too big' => [
+            'invalid verbose bool' => [
                 static function (array $c): array {
-                    $c['global_settings']['limit_urls'] = 50001;
+                    $c['global']['verbose'] = 'yes';
                     return $c;
                 },
-                "'limit_urls' must be in range",
+                "Option 'global.verbose' must be a boolean",
             ],
-            'limit_bytes too big' => [
+            'invalid output gzip bool' => [
                 static function (array $c): array {
-                    $c['global_settings']['limit_bytes'] = 100000000;
+                    $c['output']['gzip'] = 'yes';
                     return $c;
                 },
-                "'limit_bytes' must be in range",
+                "Option 'output.gzip' must be a boolean",
+            ],
+            'negative global offset' => [
+                static function (array $c): array {
+                    $c['global']['offset'] = -1;
+                    return $c;
+                },
+                "Option 'global.offset' must be >= 0",
+            ],
+            'invalid global refresh interval' => [
+                static function (array $c): array {
+                    $c['global']['refresh_interval'] = '24x';
+                    return $c;
+                },
+                'must be a non-negative duration',
+            ],
+            'limit too big for leading zero' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['leading_zero'] = 11;
+                    return $c;
+                },
+                "Option 'Section 'pages'.leading_zero' must be in range 0..10",
+            ],
+            'urls_per_file zero' => [
+                static function (array $c): array {
+                    $c['limits'] = ['urls_per_file' => 0];
+                    return $c;
+                },
+                "Option 'limits.urls_per_file' must be in range",
+            ],
+            'urls_per_file too big' => [
+                static function (array $c): array {
+                    $c['limits'] = ['urls_per_file' => 50001];
+                    return $c;
+                },
+                "Option 'limits.urls_per_file' must be in range",
+            ],
+            'bytes_per_file zero' => [
+                static function (array $c): array {
+                    $c['limits'] = ['bytes_per_file' => 0];
+                    return $c;
+                },
+                "Option 'limits.bytes_per_file' must be in range",
+            ],
+            'bytes_per_file too big' => [
+                static function (array $c): array {
+                    $c['limits'] = ['bytes_per_file' => '100m'];
+                    return $c;
+                },
+                "Option 'limits.bytes_per_file' must be in range",
+            ],
+            'bytes_per_file invalid' => [
+                static function (array $c): array {
+                    $c['limits'] = ['bytes_per_file' => 'abc'];
+                    return $c;
+                },
+                "Option 'limits.bytes_per_file' must be a byte size",
             ],
             'negative sleep' => [
                 static function (array $c): array {
-                    $c['global_settings']['sleep_between_chunks'] = -1;
+                    $c['sleep']['between_chunks'] = -1;
                     return $c;
                 },
-                "'sleep_between_chunks' must be >= 0",
+                "Option 'sleep.between_chunks' must be >= 0",
+            ],
+            'invalid root_page enabled' => [
+                static function (array $c): array {
+                    $c['root_page'] = ['enabled' => 'yes'];
+                    return $c;
+                },
+                "Option 'root_page.enabled' must be a boolean",
+            ],
+            'root_page prefix with separator' => [
+                static function (array $c): array {
+                    $c['root_page'] = ['file_prefix' => 'sub/root'];
+                    return $c;
+                },
+                "Option 'root_page.file_prefix' must not contain path separators",
             ],
             'invalid source' => [
                 static function (array $c): array {
@@ -198,92 +395,6 @@ final class ConfigValidatorTest extends TestCase
                 },
                 "missing 'filename'",
             ],
-            'sql without order by' => [
-                static function (array $c): array {
-                    $c['sections']['pages'] = [
-                        'source' => 'sql',
-                        'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM t',
-                        'sql_count_value' => 'cnt',
-                        'sql_data_request' => 'SELECT id FROM t',
-                        'sql_data_id' => 'id',
-                        'sql_data_lastmod' => 'NOW()',
-                        'url_location' => 'pages/%s/',
-                    ];
-                    $c['database'] = [
-                        'driver' => 'sqlite',
-                        'hostname' => '/tmp/test.sqlite',
-                    ];
-                    return $c;
-                },
-                'must contain an ORDER BY clause',
-            ],
-            'sql with limit' => [
-                static function (array $c): array {
-                    $c['sections']['pages'] = [
-                        'source' => 'sql',
-                        'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM t',
-                        'sql_count_value' => 'cnt',
-                        'sql_data_request' => 'SELECT id FROM t ORDER BY id LIMIT 10',
-                        'sql_data_id' => 'id',
-                        'sql_data_lastmod' => 'NOW()',
-                        'url_location' => 'pages/%s/',
-                    ];
-                    $c['database'] = [
-                        'driver' => 'sqlite',
-                        'hostname' => '/tmp/test.sqlite',
-                    ];
-                    return $c;
-                },
-                'must not contain LIMIT',
-            ],
-            'sql without database' => [
-                static function (array $c): array {
-                    $c['sections']['pages'] = [
-                        'source' => 'sql',
-                        'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM t',
-                        'sql_count_value' => 'cnt',
-                        'sql_data_request' => 'SELECT id FROM t ORDER BY id',
-                        'sql_data_id' => 'id',
-                        'sql_data_lastmod' => 'NOW()',
-                        'url_location' => 'pages/%s/',
-                    ];
-                    return $c;
-                },
-                "has enabled SQL sections but 'database' section is missing",
-            ],
-            'unknown database driver' => [
-                static function (array $c): array {
-                    $c['database'] = [
-                        'driver' => 'oracle',
-                        'hostname' => 'localhost',
-                        'database' => 'db',
-                        'username' => 'user',
-                    ];
-                    return $c;
-                },
-                "Unsupported database driver 'oracle'",
-            ],
-            'invalid refresh interval' => [
-                static function (array $c): array {
-                    $c['sections']['pages']['refresh_interval'] = '24x';
-                    return $c;
-                },
-                'must be a non-negative duration',
-            ],
-            'negative global offset' => [
-                static function (array $c): array {
-                    $c['global_settings']['offset'] = -1;
-                    return $c;
-                },
-                "Option 'global_settings.offset' must be >= 0",
-            ],
-            'limit too big for leading zero' => [
-                static function (array $c): array {
-                    $c['sections']['pages']['leading_zero'] = 11;
-                    return $c;
-                },
-                "Option 'Section 'pages'.leading_zero' must be in range 0..10",
-            ],
             'mask without placeholder' => [
                 static function (array $c): array {
                     $c['sections']['pages']['filename_mask'] = 'pages';
@@ -305,49 +416,82 @@ final class ConfigValidatorTest extends TestCase
                 },
                 'must not contain path separators',
             ],
+            'sql without order by' => [
+                static function (array $c): array {
+                    $c['database'] = ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite'];
+                    $c['sections']['pages'] = [
+                        'source' => 'sql',
+                        'sql_data_request' => 'SELECT id FROM t',
+                        'sql_data_id' => 'id',
+                        'sql_data_lastmod' => 'NOW()',
+                        'url_location' => 'pages/%s/',
+                    ];
+                    return $c;
+                },
+                'must contain an ORDER BY clause',
+            ],
+            'sql with limit' => [
+                static function (array $c): array {
+                    $c['database'] = ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite'];
+                    $c['sections']['pages'] = [
+                        'source' => 'sql',
+                        'sql_data_request' => 'SELECT id FROM t ORDER BY id LIMIT 10',
+                        'sql_data_id' => 'id',
+                        'sql_data_lastmod' => 'NOW()',
+                        'url_location' => 'pages/%s/',
+                    ];
+                    return $c;
+                },
+                'must not contain LIMIT',
+            ],
+            'sql without database' => [
+                static function (array $c): array {
+                    $c['sections']['pages'] = [
+                        'source' => 'sql',
+                        'sql_data_request' => 'SELECT id FROM t ORDER BY id',
+                        'sql_data_id' => 'id',
+                        'sql_data_lastmod' => 'NOW()',
+                        'url_location' => 'pages/%s/',
+                    ];
+                    return $c;
+                },
+                "has enabled SQL sections but 'database' section is missing",
+            ],
+            'unknown database driver' => [
+                static function (array $c): array {
+                    $c['database'] = [
+                        'driver' => 'oracle',
+                        'hostname' => 'localhost',
+                        'database' => 'db',
+                        'username' => 'user',
+                    ];
+                    return $c;
+                },
+                "Unsupported database driver 'oracle'",
+            ],
+            'invalid database sql_fetch_mode' => [
+                static function (array $c): array {
+                    $c['database'] = [
+                        'driver' => 'sqlite',
+                        'hostname' => '/tmp/test.sqlite',
+                        'sql_fetch_mode' => 'magic',
+                    ];
+                    return $c;
+                },
+                "Option 'database.sql_fetch_mode' must be one of: auto, stream, chunks",
+            ],
         ];
     }
 
     public function testSqlStreamModeAllowsMissingCountOptions(): void
     {
-        $config = $this->baseConfig([], [
-            'database' => [
-                'driver' => 'sqlite',
-                'hostname' => '/tmp/test.sqlite',
-            ],
-        ]);
-        $config['sections'] = [
-            'articles' => [
-                'source' => 'sql',
-                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-                'sql_data_id' => 'id',
-                'sql_data_lastmod' => 'cdate',
-                'url_location' => 'articles/%s/',
-            ],
-        ];
-
-        (new ConfigValidator())->validate($config);
+        (new ConfigValidator())->validate($this->sqlSectionConfig());
         $this->addToAssertionCount(1);
     }
 
     public function testSqlChunksModeRequiresCountOptions(): void
     {
-        $config = $this->baseConfig([], [
-            'database' => [
-                'driver' => 'sqlite',
-                'hostname' => '/tmp/test.sqlite',
-            ],
-        ]);
-        $config['sections'] = [
-            'articles' => [
-                'source' => 'sql',
-                'sql_fetch_mode' => 'chunks',
-                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-                'sql_data_id' => 'id',
-                'sql_data_lastmod' => 'cdate',
-                'url_location' => 'articles/%s/',
-            ],
-        ];
+        $config = $this->sqlSectionConfig('sqlite', [], ['sql_fetch_mode' => 'chunks']);
 
         $this->expectException(ConfigException::class);
         $this->expectExceptionMessage("missing 'sql_count_request'");
@@ -356,24 +500,11 @@ final class ConfigValidatorTest extends TestCase
 
     public function testSqlChunksModeWithCountOptionsIsValid(): void
     {
-        $config = $this->baseConfig([], [
-            'database' => [
-                'driver' => 'sqlite',
-                'hostname' => '/tmp/test.sqlite',
-            ],
+        $config = $this->sqlSectionConfig('sqlite', [], [
+            'sql_fetch_mode' => 'chunks',
+            'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM articles',
+            'sql_count_value' => 'cnt',
         ]);
-        $config['sections'] = [
-            'articles' => [
-                'source' => 'sql',
-                'sql_fetch_mode' => 'chunks',
-                'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM articles',
-                'sql_count_value' => 'cnt',
-                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-                'sql_data_id' => 'id',
-                'sql_data_lastmod' => 'cdate',
-                'url_location' => 'articles/%s/',
-            ],
-        ];
 
         (new ConfigValidator())->validate($config);
         $this->addToAssertionCount(1);
@@ -381,119 +512,49 @@ final class ConfigValidatorTest extends TestCase
 
     public function testPgSqlAutoResolvesToChunksAndRequiresCountOptions(): void
     {
-        $config = $this->baseConfig([], [
-            'database' => [
-                'driver' => 'pgsql',
-                'hostname' => 'localhost',
-                'database' => 'example',
-                'username' => 'user',
-            ],
-        ]);
-        $config['sections'] = [
-            'articles' => [
-                'source' => 'sql',
-                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-                'sql_data_id' => 'id',
-                'sql_data_lastmod' => 'cdate',
-                'url_location' => 'articles/%s/',
-            ],
-        ];
+        $config = $this->sqlSectionConfig('pgsql');
 
         $this->expectException(ConfigException::class);
         $this->expectExceptionMessage("missing 'sql_count_request'");
         (new ConfigValidator())->validate($config);
     }
 
-    public function testInvalidSqlFetchModeIsRejected(): void
-    {
-        $config = $this->baseConfig([], [
-            'database' => [
-                'driver' => 'sqlite',
-                'hostname' => '/tmp/test.sqlite',
-                'sql_fetch_mode' => 'magic',
-            ],
-        ]);
-
-        $this->expectException(ConfigException::class);
-        $this->expectExceptionMessage("Option 'database.sql_fetch_mode' must be one of: auto, stream, chunks");
-        (new ConfigValidator())->validate($config);
-    }
-
     public function testGlobalSqlFetchModeIsIgnored(): void
     {
-        $config = $this->baseConfig([], [
-            'global_settings' => ['sql_fetch_mode' => 'chunks'],
-            'database' => [
-                'driver' => 'sqlite',
-                'hostname' => '/tmp/test.sqlite',
-            ],
-        ]);
-        $config['sections'] = [
-            'articles' => [
-                'source' => 'sql',
-                'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-                'sql_data_id' => 'id',
-                'sql_data_lastmod' => 'cdate',
-                'url_location' => 'articles/%s/',
-            ],
-        ];
+        $config = $this->sqlSectionConfig();
+        $config['global']['sql_fetch_mode'] = 'chunks';
 
-        // Глобальный sql_fetch_mode игнорируется: database.sql_fetch_mode = auto -> stream,
-        // поэтому count-поля не обязательны (если бы применился global chunks, была бы ошибка)
+        // database.sql_fetch_mode = auto -> stream для sqlite, count не нужен
         (new ConfigValidator())->validate($config);
         $this->addToAssertionCount(1);
     }
 
     public function testDatabaseChunksModeRequiresCountAndSectionCanOverride(): void
     {
-        $config = $this->baseConfig([], [
-            'database' => [
-                'driver' => 'sqlite',
-                'hostname' => '/tmp/test.sqlite',
-                'sql_fetch_mode' => 'chunks',
-            ],
-        ]);
-        $baseSection = [
-            'source' => 'sql',
-            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-            'sql_data_id' => 'id',
-            'sql_data_lastmod' => 'cdate',
-            'url_location' => 'articles/%s/',
-        ];
+        $base = $this->sqlSectionConfig('sqlite', ['sql_fetch_mode' => 'chunks']);
 
-        // database chunks + секция без override → count обязателен
-        $config['sections'] = ['articles' => $baseSection];
         try {
-            (new ConfigValidator())->validate($config);
+            (new ConfigValidator())->validate($base);
             self::fail('Expected ConfigException for chunks without count');
         } catch (ConfigException $e) {
             self::assertStringContainsString("missing 'sql_count_request'", $e->getMessage());
         }
 
-        // database chunks, но секция перекрыла на stream → count не нужен
-        $config['sections'] = ['articles' => $baseSection + ['sql_fetch_mode' => 'stream']];
-        (new ConfigValidator())->validate($config);
+        $overrideStream = $this->sqlSectionConfig('sqlite', ['sql_fetch_mode' => 'chunks'], ['sql_fetch_mode' => 'stream']);
+        (new ConfigValidator())->validate($overrideStream);
 
-        // database stream, но секция перекрыла на chunks → count обязателен
-        $config['database']['sql_fetch_mode'] = 'stream';
-        $config['sections'] = ['articles' => $baseSection + ['sql_fetch_mode' => 'chunks']];
+        $overrideChunks = $this->sqlSectionConfig('sqlite', ['sql_fetch_mode' => 'stream'], ['sql_fetch_mode' => 'chunks']);
         $this->expectException(ConfigException::class);
         $this->expectExceptionMessage("missing 'sql_count_request'");
-        (new ConfigValidator())->validate($config);
+        (new ConfigValidator())->validate($overrideChunks);
     }
 
     public function testDatabaseSqlFetchModeIsParsed(): void
     {
         $dir = $this->createTempDir();
-        $config = $this->baseConfig([], [
-            'database' => [
-                'driver' => 'sqlite',
-                'hostname' => '/tmp/test.sqlite',
-                'sql_fetch_mode' => 'stream',
-            ],
-        ]);
+        $config = $this->sqlSectionConfig('sqlite', ['sql_fetch_mode' => 'stream']);
         $configPath = $dir . '/config.yaml';
-        file_put_contents($configPath, \Symfony\Component\Yaml\Yaml::dump($config, 10));
+        file_put_contents($configPath, Yaml::dump($config, 10));
 
         $loaded = ConfigLoader::load($configPath);
 

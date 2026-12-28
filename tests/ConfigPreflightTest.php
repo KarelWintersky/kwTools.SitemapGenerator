@@ -10,7 +10,7 @@ use Arris\SitemapGenerator\Exception\ConfigException;
 
 final class ConfigPreflightTest extends TestCase
 {
-    private function writeConfig(string $dir, string $sections = null): string
+    private function writeConfig(string $dir, ?string $sections = null, bool $rotation = false): string
     {
         if (!is_file($dir . '/pages.txt')) {
             file_put_contents($dir . '/pages.txt', "alpha\n");
@@ -23,15 +23,17 @@ final class ConfigPreflightTest extends TestCase
     url_location: 'pages/%s/'
 YAML;
 
+        $refresh = $rotation ? "  refresh_interval: '24h'\n" : '';
+
         $config = <<<YAML
-global_settings:
-  sitehref: 'http://example.test/'
-  sitemaps_href: 'http://example.test/sitemaps/'
-  sitemaps_storage: '{$dir}/out/'
-  sitemaps_mainindex: '\$sitemap.xml'
-  use_gzip: false
-  logging: false
-  include_root_page: 0
+global:
+  href: 'http://example.test/'
+{$refresh}output:
+  directory: '{$dir}/out/'
+  public_href: 'http://example.test/sitemaps/'
+  index_file: '\$sitemap.xml'
+  gzip: false
+  date_format: 'iso8601'
 sections:
 {$sections}
 YAML;
@@ -106,14 +108,14 @@ YAML);
         $config = ConfigLoader::load($configPath);
 
         $this->expectException(ConfigException::class);
-        $this->expectExceptionMessage("Path for 'sitemaps_mainindex' is a directory");
+        $this->expectExceptionMessage("Path for 'output.index_file' is a directory");
         (new ConfigPreflight())->validate($config);
     }
 
     public function testStateFileAsDirectoryThrows(): void
     {
         $dir = $this->createTempDir();
-        $configPath = $this->writeConfig($dir);
+        $configPath = $this->writeConfig($dir, null, true);
         mkdir($configPath . '.state.json');
         $config = ConfigLoader::load($configPath);
 

@@ -9,7 +9,7 @@ use Arris\SitemapGenerator\Io\AtomicFile;
 
 final class StateStore
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     public function __construct(
         private readonly string $path,
@@ -21,13 +21,10 @@ final class StateStore
         return $this->path;
     }
 
-    /**
-     * @return array<string, SectionState>
-     */
-    public function load(): array
+    public function load(): State
     {
         if (!is_file($this->path)) {
-            return [];
+            return new State();
         }
 
         if (!is_readable($this->path)) {
@@ -53,11 +50,10 @@ final class StateStore
             throw new SitemapGeneratorException("State file `{$this->path}` is corrupted: expected JSON object");
         }
 
-        $version = $raw['version'] ?? self::VERSION;
+        $version = $raw['version'] ?? null;
         if ($version !== self::VERSION) {
-            throw new SitemapGeneratorException(
-                "Unsupported state file version in `{$this->path}`: " . (string)$version
-            );
+            // Старые/несовместимые форматы не ломают запуск: секции просто перегенерируются.
+            return new State();
         }
 
         $sectionsRaw = $raw['sections'] ?? [];
@@ -75,24 +71,39 @@ final class StateStore
             $sections[(string)$name] = SectionState::fromArray($sectionRaw);
         }
 
-        return $sections;
+        $database = null;
+        if (isset($raw['database'])) {
+            if (!is_array($raw['database'])) {
+                throw new SitemapGeneratorException("State file `{$this->path}` is corrupted: 'database' must be an object");
+            }
+            $database = [];
+            foreach ($raw['database'] as $key => $value) {
+                if (is_scalar($value)) {
+                    $database[(string)$key] = (string)$value;
+                }
+            }
+        }
+
+        return new State($sections, $database);
     }
 
-    /**
-     * @param array<string, SectionState> $sections
-     */
-    public function save(array $sections): void
+    public function save(State $state): void
     {
         $serialized = [];
-        foreach ($sections as $name => $section) {
+        foreach ($state->sections as $name => $section) {
             $serialized[$name] = $section->toArray();
         }
 
+        $payloadData = [
+            'version' => self::VERSION,
+            'sections' => $serialized,
+        ];
+        if ($state->database !== null) {
+            $payloadData['database'] = $state->database;
+        }
+
         $payload = json_encode(
-            [
-                'version' => self::VERSION,
-                'sections' => $serialized,
-            ],
+            $payloadData,
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
 

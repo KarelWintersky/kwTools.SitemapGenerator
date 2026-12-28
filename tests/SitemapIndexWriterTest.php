@@ -20,7 +20,7 @@ final class SitemapIndexWriterTest extends TestCase
             fsIndexLocation: $path,
             files: ['pages-1.xml.gz', 'pages-2.xml.gz'],
             lastmod: 1700000000,
-            dateFormatType: 'iso8601',
+            dateFormat: 'iso8601',
         );
 
         $contents = (string)file_get_contents($path);
@@ -35,7 +35,7 @@ final class SitemapIndexWriterTest extends TestCase
             wwwLocation: 'http://example.test/sitemaps/',
             fsIndexLocation: $path,
             files: ['pages-1.xml.gz'],
-            dateFormatType: 'iso8601',
+            dateFormat: 'iso8601',
         );
 
         $dom = new DOMDocument();
@@ -60,5 +60,20 @@ final class SitemapIndexWriterTest extends TestCase
             files: ['a-1.xml'],
             lastmod: 'not a date',
         );
+    }
+
+    public function testCustomDateFormat(): void
+    {
+        $dir = $this->createTempDir();
+        $path = $dir . '/sitemap.xml';
+        SitemapIndexWriter::write(
+            wwwLocation: 'http://example.test/sitemaps/',
+            fsIndexLocation: $path,
+            files: ['pages-1.xml'],
+            lastmod: '2024-01-02 10:30:00',
+            dateFormat: 'Y-m-d',
+        );
+
+        self::assertStringContainsString('<lastmod>2024-01-02</lastmod>', (string)file_get_contents($path));
     }
 }

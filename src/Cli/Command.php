@@ -7,6 +7,7 @@ namespace Arris\SitemapGenerator\Cli;
 use Arris\SitemapGenerator\Config\Config;
 use Arris\SitemapGenerator\Config\ConfigLoader;
 use Arris\SitemapGenerator\Config\ConfigPreflight;
+use Arris\SitemapGenerator\Config\ConfigRules;
 use Arris\SitemapGenerator\Config\DatabaseSettings;
 use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Generator;
@@ -96,12 +97,19 @@ final class Command
 
                     if ((bool)$runner->get('validate')) {
                         (new ConfigPreflight())->validate($config);
-                        self::sayValidationResult($config, $runner->isVerbose());
+                        self::sayValidationResult(
+                            $config,
+                            $runner->isVerbose() || $config->global->verbose
+                        );
                         $exitCode = 0;
                         return;
                     }
 
-                    $messenger = new Messenger($config->global->logging || $runner->isVerbose(), $config->global->logFile);
+                    $messenger = new Messenger(
+                        $config->global->verbose || $runner->isVerbose(),
+                        $config->global->logging,
+                        $config->global->logFile
+                    );
 
                     $sectionsArg = $runner->get('sections');
                     $sectionsFilter = null;
@@ -169,6 +177,10 @@ final class Command
 
     private static function sayValidationResult(Config $config, bool $verbose): void
     {
+        foreach ($config->validationWarnings as $warning) {
+            CLIConsole::say("<font color='yellow'>WARNING:</font> {$warning}");
+        }
+
         $names = array_map(static fn(Section $section): string => $section->name, $config->sections);
         $count = count($names);
         $suffix = $count > 0 ? ' (' . implode(', ', $names) . ')' : '';
@@ -182,9 +194,51 @@ final class Command
         $global = $config->global;
         CLIConsole::say('');
         CLIConsole::say('Config file: ' . $config->configPath);
-        CLIConsole::say('State file: ' . $global->stateFile);
-        CLIConsole::say('Storage: ' . $global->sitemapsStorage);
-        CLIConsole::say('Main index: ' . $global->sitemapsMainindex);
+        CLIConsole::say(
+            'State file: ' . $global->stateFile
+            . (ConfigRules::isStateEnabled($config) ? ' (enabled)' : ' (disabled)')
+        );
+        CLIConsole::say('Output directory: ' . $global->outputDirectory);
+        CLIConsole::say('Public href: ' . $global->outputPublicHref);
+        CLIConsole::say('Index file: ' . $global->outputIndexFile);
+        CLIConsole::say(
+            sprintf(
+                'Output: filename_separator=%s gzip=%s date_format=%s',
+                $global->outputFilenameSeparator,
+                $global->outputGzip ? 'true' : 'false',
+                $global->outputDateFormat
+            )
+        );
+        CLIConsole::say(
+            sprintf(
+                'Limits: urls_per_file=%d bytes_per_file=%d',
+                $global->urlsPerFile,
+                $global->bytesPerFile
+            )
+        );
+        CLIConsole::say(
+            sprintf(
+                'Sleep: between_sections=%d between_chunks=%d',
+                $global->sleepBetweenSections,
+                $global->sleepBetweenChunks
+            )
+        );
+        CLIConsole::say(
+            sprintf(
+                'Logging: verbose=%s logging=%s log_file=%s',
+                $global->verbose ? 'true' : 'false',
+                $global->logging ? 'true' : 'false',
+                $global->logFile
+            )
+        );
+        CLIConsole::say(
+            sprintf(
+                'Root page: enabled=%s file_prefix=%s',
+                $global->rootPageEnabled ? 'true' : 'false',
+                $global->rootPageFilePrefix
+            )
+        );
+
         $databaseFetchMode = $config->database !== null
             ? $config->database->sqlFetchMode
             : DatabaseSettings::DEFAULT_SQL_FETCH_MODE;
@@ -232,7 +286,7 @@ final class Command
                     $section->limit ?? $global->limit,
                     $section->leadingZero ?? $global->leadingZero,
                     $section->startingSuffix ?? $global->startingSuffix,
-                    $section->refreshInterval ?? $global->refreshInterval,
+                    ConfigRules::effectiveRefreshInterval($config, $section),
                     $mode,
                     $modeSource
                 )
