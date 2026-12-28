@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Arris\SitemapGenerator\Cli;
 
+use Arris\SitemapGenerator\Config\Config;
 use Arris\SitemapGenerator\Config\ConfigLoader;
+use Arris\SitemapGenerator\Config\ConfigPreflight;
+use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Generator;
 use Arris\SitemapGenerator\Output\Messenger;
 use Arris\SitemapGenerator\Version;
@@ -90,6 +93,13 @@ final class Command
                 try {
                     $config = ConfigLoader::load($configFile);
 
+                    if ((bool)$runner->get('validate')) {
+                        (new ConfigPreflight())->validate($config);
+                        self::sayValidationResult($config, $runner->isVerbose());
+                        $exitCode = 0;
+                        return;
+                    }
+
                     $messenger = new Messenger($config->global->logging || $runner->isVerbose(), $config->global->logFile);
 
                     $sectionsArg = $runner->get('sections');
@@ -144,7 +154,63 @@ final class Command
             false
         );
 
+        $runner->register(
+            'validate',
+            null,
+            'Validate config and exit without generating sitemaps',
+            OptionType::Flag,
+            null,
+            false
+        );
+
         return $runner;
+    }
+
+    private static function sayValidationResult(Config $config, bool $verbose): void
+    {
+        $names = array_map(static fn(Section $section): string => $section->name, $config->sections);
+        $count = count($names);
+        $suffix = $count > 0 ? ' (' . implode(', ', $names) . ')' : '';
+
+        CLIConsole::say("<font color='green'>Config OK:</font> {$count} sections{$suffix}");
+
+        if (!$verbose) {
+            return;
+        }
+
+        $global = $config->global;
+        CLIConsole::say('');
+        CLIConsole::say('Config file: ' . $config->configPath);
+        CLIConsole::say('State file: ' . $global->stateFile);
+        CLIConsole::say('Storage: ' . $global->sitemapsStorage);
+        CLIConsole::say('Main index: ' . $global->sitemapsMainindex);
+        CLIConsole::say('SQL fetch mode: ' . $global->sqlFetchMode);
+        CLIConsole::say(
+            sprintf(
+                'Defaults: offset=%d, limit=%d, leading_zero=%d, starting_suffix=%d, refresh_interval=%d',
+                $global->offset,
+                $global->limit,
+                $global->leadingZero,
+                $global->startingSuffix,
+                $global->refreshInterval
+            )
+        );
+
+        foreach ($config->sections as $section) {
+            CLIConsole::say(
+                sprintf(
+                    "  [%s] source=%s enabled=%s offset=%d limit=%d leading_zero=%d starting_suffix=%d refresh_interval=%d",
+                    $section->name,
+                    $section->source,
+                    $section->enabled ? '1' : '0',
+                    $section->offset ?? $global->offset,
+                    $section->limit ?? $global->limit,
+                    $section->leadingZero ?? $global->leadingZero,
+                    $section->startingSuffix ?? $global->startingSuffix,
+                    $section->refreshInterval ?? $global->refreshInterval
+                )
+            );
+        }
     }
 
     private static function renderAvailableOptions(): void
@@ -156,6 +222,7 @@ final class Command
             ['    --sections=<value>', 'Comma-separated list of section names to process (default: all)', false],
             ['    --force', 'Force regeneration of selected sections regardless of refresh_interval', false],
             ['    --force-section=<value>', 'Comma-separated list of section names to force regenerate', false],
+            ['    --validate', 'Validate config and exit without generating sitemaps', false],
         ];
 
         $maxLength = 0;

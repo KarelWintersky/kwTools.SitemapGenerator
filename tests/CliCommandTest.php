@@ -99,4 +99,98 @@ YAML);
         self::assertStringContainsString('Available options:', $output);
         self::assertStringContainsString('--sections=<value>', $output);
     }
+
+    public function testValidateConfigOkWithoutSideEffects(): void
+    {
+        $dir = $this->createTempDir();
+        file_put_contents($dir . '/pages.txt', "alpha\n");
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, <<<YAML
+global_settings:
+  sitehref: 'http://example.test/'
+  sitemaps_href: 'http://example.test/sitemaps/'
+  sitemaps_storage: '{$dir}/out/'
+  sitemaps_mainindex: '\$sitemap.xml'
+  use_gzip: false
+  logging: false
+  include_root_page: 0
+sections:
+  pages:
+    source: 'file'
+    filename: 'pages.txt'
+    url_location: 'pages/%s/'
+YAML);
+
+        [$code, $output] = $this->runCli('--config=' . escapeshellarg($configPath) . ' --validate');
+
+        self::assertSame(0, $code);
+        self::assertStringContainsString('Config OK:', $output);
+        self::assertStringContainsString('1 sections (pages)', $output);
+        self::assertDirectoryDoesNotExist($dir . '/out');
+        self::assertFileDoesNotExist($configPath . '.state.json');
+    }
+
+    public function testValidateConfigVerboseShowsDetails(): void
+    {
+        $dir = $this->createTempDir();
+        file_put_contents($dir . '/pages.txt', "alpha\n");
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, <<<YAML
+global_settings:
+  sitehref: 'http://example.test/'
+  sitemaps_href: 'http://example.test/sitemaps/'
+  sitemaps_storage: '{$dir}/out/'
+  sitemaps_mainindex: '\$sitemap.xml'
+  use_gzip: false
+  logging: false
+  include_root_page: 0
+sections:
+  pages:
+    source: 'file'
+    filename: 'pages.txt'
+    url_location: 'pages/%s/'
+YAML);
+
+        [$code, $output] = $this->runCli('--config=' . escapeshellarg($configPath) . ' --validate --verbose');
+
+        self::assertSame(0, $code);
+        self::assertStringContainsString('State file:', $output);
+        self::assertStringContainsString('[pages] source=file', $output);
+    }
+
+    public function testValidateConfigFailsOnMissingFile(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, <<<YAML
+global_settings:
+  sitehref: 'http://example.test/'
+  sitemaps_href: 'http://example.test/sitemaps/'
+  sitemaps_storage: '{$dir}/out/'
+  sitemaps_mainindex: '\$sitemap.xml'
+  use_gzip: false
+  logging: false
+  include_root_page: 0
+sections:
+  pages:
+    source: 'file'
+    filename: 'missing.txt'
+    url_location: 'pages/%s/'
+YAML);
+
+        [$code, $output] = $this->runCli('--config=' . escapeshellarg($configPath) . ' --validate');
+
+        self::assertSame(1, $code);
+        self::assertStringContainsString('not found!', $output);
+    }
+
+    public function testValidateWithoutConfigShowsHelp(): void
+    {
+        [$code, $output] = $this->runCli('--validate');
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('Error: Missing required option: --config', $output);
+        self::assertStringContainsString('Available options:', $output);
+        self::assertStringContainsString('--validate', $output);
+    }
 }
