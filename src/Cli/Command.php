@@ -10,6 +10,7 @@ use Arris\SitemapGenerator\Config\ConfigPreflight;
 use Arris\SitemapGenerator\Config\ConfigRules;
 use Arris\SitemapGenerator\Config\DatabaseSettings;
 use Arris\SitemapGenerator\Config\Section;
+use Arris\SitemapGenerator\ExampleScheme;
 use Arris\SitemapGenerator\Generator;
 use Arris\SitemapGenerator\Output\Messenger;
 use Arris\SitemapGenerator\Version;
@@ -33,7 +34,15 @@ final class Command
         $description = "<strong>" . Version::NAME . "</strong> v" . Version::VERSION . "\n"
             . "Generates XML sitemaps from YAML configuration.\n";
 
-        if (!self::hasHelpOption($argv) && !self::hasConfigOption($argv)) {
+        $hasHelp = self::hasHelpOption($argv);
+        $hasExample = self::hasExampleOption($argv);
+
+        if ($hasExample && !$hasHelp) {
+            fwrite(STDOUT, ExampleScheme::render());
+            return 0;
+        }
+
+        if (!$hasHelp && !self::hasConfigOption($argv)) {
             CLIConsole::say($description);
             CLIConsole::say("<font color='red'>Error: Missing required option: --config</font>");
             CLIConsole::say('');
@@ -65,6 +74,14 @@ final class Command
             }
         }
         return false;
+    }
+
+    /**
+     * @param array<int, string> $argv
+     */
+    private static function hasExampleOption(array $argv): bool
+    {
+        return in_array('--example', $argv, true);
     }
 
     /**
@@ -167,6 +184,15 @@ final class Command
             'validate',
             null,
             'Validate config and exit without generating sitemaps',
+            OptionType::Flag,
+            null,
+            false
+        );
+
+        $runner->register(
+            'example',
+            null,
+            'Print full YAML config example with comments and defaults',
             OptionType::Flag,
             null,
             false
@@ -304,6 +330,7 @@ final class Command
             ['    --force', 'Force regeneration of selected sections regardless of refresh_interval', false],
             ['    --force-section=<value>', 'Comma-separated list of section names to force regenerate', false],
             ['    --validate', 'Validate config and exit without generating sitemaps', false],
+            ['    --example', 'Print full YAML config example with comments and defaults', false],
         ];
 
         $maxLength = 0;

@@ -1,3 +1,11 @@
+kwsitemapgenerator (2.201.0) stable; urgency=medium
+
+  * [+] ключ --example: печать полной YAML-схемы конфига с комментариями и значениями по умолчанию
+  * [+] класс ExampleScheme: схема и дефолты формируются из констант конфигурации
+  * [*] обновлены справка CLI, README и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 13:00:00 +0300
+
 kwsitemapgenerator (2.200.0) stable; urgency=medium
 
   * [*] новая схема конфига: global, output, limits, sleep, database, root_page, sections (без алиасов)

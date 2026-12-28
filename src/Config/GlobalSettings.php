@@ -19,6 +19,10 @@ final class GlobalSettings
     public const DEFAULT_STARTING_SUFFIX = 1;
     public const DEFAULT_REFRESH_INTERVAL = 0;
     public const DEFAULT_ROOT_PAGE_PREFIX = 'root';
+    public const DEFAULT_VERBOSE = false;
+    public const DEFAULT_LOGGING = false;
+    public const DEFAULT_GZIP = true;
+    public const DEFAULT_SLEEP = 0;
 
     public function __construct(
         public readonly string $href,
@@ -80,7 +84,7 @@ final class GlobalSettings
         } elseif (array_key_exists('use_gzip', $output)) {
             $gzip = (bool)$output['use_gzip'];
         } else {
-            $gzip = true;
+            $gzip = self::DEFAULT_GZIP;
         }
 
         $bytesPerFile = array_key_exists('bytes_per_file', $limits)
@@ -89,8 +93,8 @@ final class GlobalSettings
 
         return new self(
             href: (string)($global['href'] ?? ''),
-            verbose: (bool)($global['verbose'] ?? false),
-            logging: (bool)($global['logging'] ?? false),
+            verbose: (bool)($global['verbose'] ?? self::DEFAULT_VERBOSE),
+            logging: (bool)($global['logging'] ?? self::DEFAULT_LOGGING),
             logFile: (string)($global['log_file'] ?? ''),
             stateFile: $stateFile,
             stateFileExplicit: $stateFileExplicit,
@@ -102,8 +106,8 @@ final class GlobalSettings
             outputDateFormat: (string)($output['date_format'] ?? self::DEFAULT_DATE_FORMAT),
             urlsPerFile: (int)($limits['urls_per_file'] ?? self::DEFAULT_URLS_PER_FILE),
             bytesPerFile: $bytesPerFile,
-            sleepBetweenSections: (int)($sleep['between_sections'] ?? 0),
-            sleepBetweenChunks: (int)($sleep['between_chunks'] ?? 0),
+            sleepBetweenSections: (int)($sleep['between_sections'] ?? self::DEFAULT_SLEEP),
+            sleepBetweenChunks: (int)($sleep['between_chunks'] ?? self::DEFAULT_SLEEP),
             leadingZero: (int)($global['leading_zero'] ?? self::DEFAULT_LEADING_ZERO),
             offset: (int)($global['offset'] ?? self::DEFAULT_OFFSET),
             limit: (int)($global['limit'] ?? self::DEFAULT_LIMIT),

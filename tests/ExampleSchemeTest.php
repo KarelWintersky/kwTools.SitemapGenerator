@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Arris\SitemapGenerator\Tests;
+
+use Arris\SitemapGenerator\Config\ConfigLoader;
+use Arris\SitemapGenerator\Config\ConfigValidator;
+use Arris\SitemapGenerator\ExampleScheme;
+use Symfony\Component\Yaml\Yaml;
+
+final class ExampleSchemeTest extends TestCase
+{
+    public function testRenderedExampleIsValidYamlAndValidConfig(): void
+    {
+        $yaml = ExampleScheme::render();
+        $raw = Yaml::parse($yaml);
+
+        self::assertIsArray($raw);
+
+        $validator = new ConfigValidator();
+        $validator->validate($raw);
+        self::assertSame([], $validator->getWarnings());
+    }
+
+    public function testRenderedExampleContainsDefaultsAndAllSections(): void
+    {
+        $yaml = ExampleScheme::render();
+
+        self::assertStringContainsString('urls_per_file: 50000', $yaml);
+        self::assertStringContainsString('bytes_per_file: 50m', $yaml);
+        self::assertStringContainsString("date_format: 'iso8601'", $yaml);
+        self::assertStringContainsString('verbose: false', $yaml);
+        self::assertStringContainsString('logging: false', $yaml);
+        self::assertStringContainsString("sql_fetch_mode: 'auto'", $yaml);
+        self::assertStringContainsString('starting_suffix: 1', $yaml);
+        self::assertStringContainsString('leading_zero: 0', $yaml);
+        self::assertStringContainsString('refresh_interval: 0', $yaml);
+        foreach (['global:', 'output:', 'limits:', 'sleep:', 'database:', 'root_page:', 'sections:', 'filename_mask:', 'use_gzip'] as $needle) {
+            self::assertStringContainsString($needle, $yaml);
+        }
+    }
+
+    public function testRenderedExampleLoadsWithDefaultValues(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, ExampleScheme::render());
+
+        $config = ConfigLoader::load($configPath);
+        $global = $config->global;
+
+        self::assertFalse($global->verbose);
+        self::assertFalse($global->logging);
+        self::assertTrue($global->outputGzip);
+        self::assertSame('iso8601', $global->outputDateFormat);
+        self::assertSame('-', $global->outputFilenameSeparator);
+        self::assertSame(50000, $global->urlsPerFile);
+        self::assertSame(52428800, $global->bytesPerFile);
+        self::assertSame(0, $global->leadingZero);
+        self::assertSame(0, $global->offset);
+        self::assertSame(0, $global->limit);
+        self::assertSame(1, $global->startingSuffix);
+        self::assertSame(0, $global->refreshInterval);
+        self::assertTrue($global->rootPageEnabled);
+        self::assertSame('root', $global->rootPageFilePrefix);
+        self::assertNotNull($config->database);
+        self::assertSame('mysql', $config->database->driver);
+        self::assertSame('auto', $config->database->sqlFetchMode);
+    }
+}

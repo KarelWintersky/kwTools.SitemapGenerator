@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Arris\SitemapGenerator;
+
+use Arris\SitemapGenerator\Config\ByteSize;
+use Arris\SitemapGenerator\Config\DatabaseSettings;
+use Arris\SitemapGenerator\Config\GlobalSettings;
+
+final class ExampleScheme
+{
+    public static function render(): string
+    {
+        $replacements = [
+            '{{VERSION}}' => Version::VERSION,
+            '{{VERBOSE}}' => self::bool(GlobalSettings::DEFAULT_VERBOSE),
+            '{{LOGGING}}' => self::bool(GlobalSettings::DEFAULT_LOGGING),
+            '{{LEADING_ZERO}}' => (string)GlobalSettings::DEFAULT_LEADING_ZERO,
+            '{{OFFSET}}' => (string)GlobalSettings::DEFAULT_OFFSET,
+            '{{LIMIT}}' => (string)GlobalSettings::DEFAULT_LIMIT,
+            '{{STARTING_SUFFIX}}' => (string)GlobalSettings::DEFAULT_STARTING_SUFFIX,
+            '{{REFRESH_INTERVAL}}' => (string)GlobalSettings::DEFAULT_REFRESH_INTERVAL,
+            '{{SEPARATOR}}' => GlobalSettings::DEFAULT_SEPARATOR,
+            '{{GZIP}}' => self::bool(GlobalSettings::DEFAULT_GZIP),
+            '{{DATE_FORMAT}}' => GlobalSettings::DEFAULT_DATE_FORMAT,
+            '{{URLS_PER_FILE}}' => (string)GlobalSettings::DEFAULT_URLS_PER_FILE,
+            '{{BYTES_PER_FILE}}' => ByteSize::DEFAULT_VALUE,
+            '{{SLEEP}}' => (string)GlobalSettings::DEFAULT_SLEEP,
+            '{{DRIVER}}' => DatabaseSettings::DEFAULT_DRIVER,
+            '{{HOSTNAME}}' => DatabaseSettings::DEFAULT_HOSTNAME,
+            '{{PORT}}' => (string)DatabaseSettings::DEFAULT_PORT,
+            '{{CHARSET}}' => DatabaseSettings::DEFAULT_CHARSET,
+            '{{COLLATE}}' => DatabaseSettings::DEFAULT_CHARSET_COLLATE,
+            '{{FETCH_MODE}}' => DatabaseSettings::DEFAULT_SQL_FETCH_MODE,
+            '{{ROOT_PREFIX}}' => GlobalSettings::DEFAULT_ROOT_PAGE_PREFIX,
+            '{{PRIORITY}}' => (string)GlobalSettings::DEFAULT_PRIORITY,
+            '{{CHANGEFREQ}}' => GlobalSettings::DEFAULT_CHANGEFREQ,
+        ];
+
+        return strtr(self::template(), $replacements);
+    }
+
+    private static function bool(bool $value): string
+    {
+        return $value ? 'true' : 'false';
+    }
+
+    private static function template(): string
+    {
+        return <<<'YAML'
+# Полная схема конфигурации Sitemap Generator {{VERSION}} (YAML)
+# Для опциональных ключей указаны значения по умолчанию.
+
+global:
+  # [ОБЯЗАТЕЛЬНО] Базовый URL сайта (домен с финальным слэшем)
+  href: 'https://example.com/'
+
+  # Вывод прогресса на экран: false — только с ключом --verbose, true — всегда
+  verbose: {{VERBOSE}}
+
+  # Запись лога работы в файл log_file (независимо от verbose и --verbose)
+  logging: {{LOGGING}}
+  log_file: '/var/log/sitemapgenerator.log'
+
+  # Файл состояния ротации. Если не указан — <имя_конфига>.state.json.
+  # State ведётся только при явном state_file или refresh_interval > 0.
+  # '$' означает каталог файла конфигурации.
+  # state_file: '$/.sitemap.state.json'
+
+  # Значения по умолчанию для секций (секция может переопределить):
+  leading_zero: {{LEADING_ZERO}}
+  offset: {{OFFSET}}
+  limit: {{LIMIT}}
+  starting_suffix: {{STARTING_SUFFIX}}
+  refresh_interval: {{REFRESH_INTERVAL}}
+
+output:
+  # [ОБЯЗАТЕЛЬНО] Каталог для записи файлов sitemap
+  directory: '/var/www/example.com/sitemaps/'
+
+  # [ОБЯЗАТЕЛЬНО] Публичный URL каталога output.directory (с финальным слэшем)
+  public_href: 'https://example.com/sitemaps/'
+
+  # [ОБЯЗАТЕЛЬНО] Путь к итоговому sitemap.xml; '$' = output.directory
+  index_file: '$sitemap.xml'
+
+  # Разделитель между префиксом и номером файла
+  filename_separator: '{{SEPARATOR}}'
+
+  # Сжимать файлы в .xml.gz
+  gzip: {{GZIP}}
+  # Легаси-алиас (fallback, если gzip не задан; в --validate будет предупреждение):
+  # use_gzip: true
+
+  # 'iso8601' или любой формат date(), например 'Y-m-d'
+  date_format: '{{DATE_FORMAT}}'
+
+limits:
+  # Максимальное количество URL в одном файле sitemap (1..50000)
+  urls_per_file: {{URLS_PER_FILE}}
+  # Максимальный размер файла без сжатия: байты или b/k/m/g (1024-кратные)
+  bytes_per_file: {{BYTES_PER_FILE}}
+
+sleep:
+  # Пауза (мс) после каждой секции
+  between_sections: {{SLEEP}}
+  # Пауза (мс) между SQL-чанками (в stream — каждые urls_per_file строк)
+  between_chunks: {{SLEEP}}
+
+database:
+  driver: '{{DRIVER}}'             # mysql | pgsql | sqlite
+  hostname: '{{HOSTNAME}}'         # для sqlite — абсолютный путь к файлу БД
+  port: {{PORT}}
+  username: 'sitemapcreator'
+  password: 'sitemappassword'
+  database: 'example'
+  charset: '{{CHARSET}}'
+  charset_collate: '{{COLLATE}}'
+  # Режим SQL-выборки: auto | stream | chunks; перекрывается в секции
+  sql_fetch_mode: '{{FETCH_MODE}}'
+
+root_page:
+  # Добавлять корневую страницу сайта
+  enabled: true
+  # Префикс имени файла root-секции
+  file_prefix: '{{ROOT_PREFIX}}'
+
+sections:
+  # Пример SQL-секции
+  articles:
+    enabled: true
+    source: 'sql'
+    radical: 'articles'
+    filename_mask: 'articles-%s'
+    leading_zero: 2
+    offset: 0
+    limit: 0
+    starting_suffix: 1
+    refresh_interval: 0
+    sql_fetch_mode: 'auto'
+    # Переопределения глобальных/секционных настроек (опционально):
+    use_gzip: true
+    sitemaps_storage: '/var/www/example.com/sitemaps/'
+    site_href: 'https://example.com/'
+    sleep_between_sections: 0
+    sleep_between_chunks: 0
+    # ORDER BY обязателен; LIMIT добавляется автоматически
+    sql_data_request: 'SELECT id, cdate FROM articles ORDER BY id'
+    sql_data_id: 'id'
+    sql_data_lastmod: 'cdate'   # или 'NOW()'
+    # Для sql_fetch_mode: chunks обязательны (для stream не нужны):
+    # sql_count_request: 'SELECT COUNT(id) AS cnt FROM articles'
+    # sql_count_value: 'cnt'
+    url_location: 'articles/%s/'
+    url_priority: {{PRIORITY}}
+    url_changefreq: '{{CHANGEFREQ}}'
+    lastmod: 'NOW()'
+
+  # Пример file-секции
+  pages:
+    enabled: true
+    source: 'file'
+    radical: 'pages'
+    filename_mask: 'pages-%s'
+    filename: '$/data/pages.txt'   # '$' — каталог конфигурации
+    leading_zero: 2
+    refresh_interval: '24h'
+    url_location: 'pages/%s/'
+    url_priority: 0.5
+    url_changefreq: 'weekly'
+    lastmod: 'NOW()'
+
+  # Пример явной root-секции (обычно достаточно root_page выше):
+  # root:
+  #   enabled: true
+  #   source: 'root'
+  #   radical: 'root'
+  #   url_location: '%s'
+  #   url_priority: 1
+  #   url_changefreq: 'always'
+  #   lastmod: 'NOW()'
+YAML;
+    }
+}

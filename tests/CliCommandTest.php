@@ -74,6 +74,7 @@ final class CliCommandTest extends TestCase
         self::assertStringContainsString('--force', $output);
         self::assertStringContainsString('--force-section', $output);
         self::assertStringContainsString('--validate', $output);
+        self::assertStringContainsString('--example', $output);
     }
 
     public function testForceSectionCliBypassesRefreshInterval(): void
@@ -234,5 +235,22 @@ final class CliCommandTest extends TestCase
         self::assertStringContainsString('Error: Missing required option: --config', $output);
         self::assertStringContainsString('Available options:', $output);
         self::assertStringContainsString('--validate', $output);
+    }
+
+    public function testExampleOptionPrintsValidYamlWithoutConfig(): void
+    {
+        [$code, $output] = $this->runCli('--example');
+
+        self::assertSame(0, $code);
+        self::assertStringNotContainsString("\033[", $output);
+        $raw = \Symfony\Component\Yaml\Yaml::parse($output);
+        self::assertIsArray($raw);
+        self::assertArrayHasKey('global', $raw);
+        self::assertArrayHasKey('output', $raw);
+        self::assertArrayHasKey('limits', $raw);
+        self::assertArrayHasKey('sleep', $raw);
+        self::assertArrayHasKey('database', $raw);
+        self::assertArrayHasKey('root_page', $raw);
+        self::assertArrayHasKey('sections', $raw);
     }
 }
