@@ -32,3 +32,7 @@ production/*.ini
 # test and static analysis cache
 /.phpunit.cache/
 /.phpunit.result.cache
+
+# seed test data
+/.seeds/
+/make_seed.yaml

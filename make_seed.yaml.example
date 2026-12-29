@@ -1,0 +1,30 @@
+# Конфигурация генерации тестовых данных для интеграционных тестов.
+# Скопируйте в make_seed.yaml (не коммитится), заполните доступы и выполните:
+#   make make_seeds
+#
+# Для каждого включённого бэкенда создаётся таблица articles и временный
+# sitemap-конфиг в .seeds/<driver>/config.yaml. Сгенерированные файлы и
+# манифест лежат в .seeds/ (не коммитятся).
+
+mysql:
+  enabled: false
+  host: 'localhost'
+  port: 3306
+  database: 'sitemap_test'
+  username: 'sitemap_test'
+  password: 'secret'
+  count: 100000
+
+pgsql:
+  enabled: false
+  host: 'localhost'
+  port: 5432
+  database: 'sitemap_test'
+  username: 'sitemap_test'
+  password: 'secret'
+  count: 100000
+
+sqlite:
+  enabled: true
+  path: '.seeds/sqlite.sqlite'
+  count: 100000

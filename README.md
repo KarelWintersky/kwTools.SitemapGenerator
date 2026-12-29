@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.210.1 UNSTABLE
+Version 2.211.0 UNSTABLE
 
 # Установка
 
@@ -34,6 +34,20 @@ composer test      # PHPUnit-тесты
 ```
 
 CI (GitHub Actions) прогоняет линтер, PHPStan, тесты и сборку PHAR на PHP 8.2 и 8.4.
+
+## Тестовые БД и интеграционные тесты
+
+Для интеграционных проверок SQL-источников на MySQL/PostgreSQL/SQLite есть генератор тестовых данных:
+
+```
+cp make_seed.yaml.example make_seed.yaml
+# включите нужные бэкенды (mysql/pgsql/sqlite), укажите доступы и при необходимости count (по умолчанию 100000)
+make make_seeds     # создаёт таблицу articles, генерирует конфиги и манифест в .seeds/
+make test_seeds     # запускает интеграционные тесты (PHPUnit group=integration)
+make clean_seeds    # удаляет .seeds/ и дропает созданные таблицы articles в тестовых БД
+```
+
+`make_seeds` генерирует данные батчами через PDO с выводом прогресса (каждые 5%), а также временные sitemap-конфиги `.seeds/<driver>/config.yaml` с секциями для проверки `auto`/`stream`/`chunks`, `offset/limit`, state и `transactional: full`. Без `.seeds/manifest.json` интеграционные тесты пропускаются; обычный `composer test` остаётся зелёным. `make_seed.yaml` и `.seeds/` не коммитятся.
 
 ## Из DEB-пакета
 

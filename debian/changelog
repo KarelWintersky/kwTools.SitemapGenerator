@@ -1,3 +1,12 @@
+kwsitemapgenerator (2.211.0) unstable; urgency=medium
+
+  * [*] добавлен генератор тестовых БД tests/seeds/build.php (MySQL/PgSQL/SQLite, батчи через PDO, прогресс вставки)
+  * [*] make make_seeds / make test_seeds / make clean_seeds; make_seed.yaml.example; .seeds/ и make_seed.yaml в .gitignore
+  * [*] интеграционный тест tests/Integration/SeedsIntegrationTest.php: auto/stream/chunks, offset/limit, state, transactional full
+  * [*] удалены устаревшие docs/tests (make_seed.php, make_db_seed.ini.example, stored_procedure.sql)
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Wed, 30 Dec 2026 02:00:00 +0300
+
 kwsitemapgenerator (2.210.1) unstable; urgency=medium
 
   * [*] vendored TemporaryDirectory перенесён в src/Io/TemporaryDirectory/ с namespace Arris\SitemapGenerator\Io\TemporaryDirectory

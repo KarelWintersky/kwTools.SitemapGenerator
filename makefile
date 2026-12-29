@@ -35,8 +35,14 @@ build:		##@build Build unsigned DEB Package
 build_unsigned: ##@build_unsigned Build unsigned DEB Package (alias for build)
 	@$(MAKE) build
 
-#build_seed:
-#	@echo Building SEED SQL file for tests
+make_seeds:	##@development Generate test DB seeds and temp configs in .seeds/
+	@php tests/seeds/build.php --config=make_seed.yaml
+
+test_seeds:	##@development Run integration tests against .seeds/ configs
+	@php vendor/bin/phpunit --group integration
+
+clean_seeds:	##@development Remove .seeds/ artifacts and drop seed tables
+	@php tests/seeds/clean.php
 
 dchv:		##@development Append release
 	@export DEBEMAIL="karel.wintersky@yandex.ru" && \
