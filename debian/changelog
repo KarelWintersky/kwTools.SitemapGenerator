@@ -1,3 +1,11 @@
+kwsitemapgenerator (2.207.0) unstable; urgency=medium
+
+  * [*] CLI: поддержка --config /path, --sections value, --force-section value без знака '=' (форма с '=' сохранена)
+  * [*] Version: добавлены STABLE=false и Version::full() — баннер показывает 2.207.0 UNSTABLE
+  * [*] обновлены README, примеры запуска и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 21:00:00 +0300
+
 kwsitemapgenerator (2.206.0) unstable; urgency=medium
 
   * [!] UNSTABLE: иерархическая схема секций с DTO-блоками url/sql/csv/file/sleep

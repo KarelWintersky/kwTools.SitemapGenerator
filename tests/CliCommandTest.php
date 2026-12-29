@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arris\SitemapGenerator\Tests;
 
+use Arris\SitemapGenerator\Version;
 use Symfony\Component\Yaml\Yaml;
 
 final class CliCommandTest extends TestCase
@@ -104,7 +105,7 @@ final class CliCommandTest extends TestCase
 
         self::assertSame(2, $code);
         self::assertStringContainsString('KW Sitemap Generator', $output);
-        self::assertStringContainsString('v2.', $output);
+        self::assertStringContainsString('v' . Version::full(), $output);
         self::assertStringContainsString('Error: Missing required option: --config', $output);
         self::assertStringContainsString('Available options:', $output);
         self::assertStringContainsString('--config=<value>', $output);
@@ -252,5 +253,29 @@ final class CliCommandTest extends TestCase
         self::assertArrayHasKey('database', $raw);
         self::assertArrayHasKey('root_page', $raw);
         self::assertArrayHasKey('sections', $raw);
+    }
+
+    public function testConfigOptionAcceptsSpaceSeparatedValue(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeConfig($dir);
+
+        [$code, $output] = $this->runCli('--config ' . escapeshellarg($configPath) . ' --validate');
+        self::assertSame(0, $code);
+        self::assertStringContainsString('Config OK:', $output);
+
+        [$code, $output] = $this->runCli(
+            '--config ' . escapeshellarg($configPath) . ' --sections pages --force-section pages --validate'
+        );
+        self::assertSame(0, $code);
+        self::assertStringContainsString('Config OK:', $output);
+    }
+
+    public function testVersionFullReflectsStableFlag(): void
+    {
+        self::assertSame(
+            Version::VERSION . (Version::STABLE ? '' : ' UNSTABLE'),
+            Version::full()
+        );
     }
 }

@@ -6,7 +6,15 @@ namespace Arris\SitemapGenerator;
 
 final class Version
 {
-    public const VERSION = '2.206.0';
+    public const VERSION = '2.207.0';
 
     public const NAME = 'KW Sitemap Generator';
+
+    public const STABLE = false;
+
+    public static function full(?bool $stable = null): string
+    {
+        $stable ??= self::STABLE;
+        return self::VERSION . ($stable ? '' : ' UNSTABLE');
+    }
 }

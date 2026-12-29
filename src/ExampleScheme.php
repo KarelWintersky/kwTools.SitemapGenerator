@@ -13,7 +13,7 @@ final class ExampleScheme
     public static function render(): string
     {
         $replacements = [
-            '{{VERSION}}' => Version::VERSION,
+            '{{VERSION}}' => Version::full(),
             '{{VERBOSE}}' => self::bool(GlobalSettings::DEFAULT_VERBOSE),
             '{{LOGGING}}' => self::bool(GlobalSettings::DEFAULT_LOGGING),
             '{{SUFFIX_WIDTH}}' => (string)GlobalSettings::DEFAULT_SUFFIX_WIDTH,

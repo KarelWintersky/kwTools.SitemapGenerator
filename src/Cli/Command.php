@@ -31,7 +31,9 @@ final class Command
             return 1;
         }
 
-        $description = "<strong>" . Version::NAME . "</strong> v" . Version::VERSION . "\n"
+        $argv = self::normalizeArgv($argv);
+
+        $description = "<strong>" . Version::NAME . "</strong> v" . Version::full() . "\n"
             . "Generates XML sitemaps from YAML configuration.\n";
 
         $hasHelp = self::hasHelpOption($argv);
@@ -54,13 +56,45 @@ final class Command
         $runner = self::createRunner($description, $exitCode);
 
         try {
-            $runner->run();
+            $runner->run($argv);
         } catch (Throwable $e) {
             fwrite(STDERR, '[ERROR] ' . $e->getMessage() . PHP_EOL);
             return 1;
         }
 
         return $exitCode;
+    }
+
+    /**
+     * Приводит `--option value` к `--option=value` для опций со значением:
+     * парсер arris.toolkit.cli-console понимает длинные значения только через `=`.
+     *
+     * @param array<int, string> $argv
+     * @return array<int, string>
+     */
+    private static function normalizeArgv(array $argv): array
+    {
+        $valueOptions = ['config', 'sections', 'force-section'];
+        $count = count($argv);
+        $normalized = [];
+
+        for ($i = 0; $i < $count; $i++) {
+            $token = $argv[$i];
+            if (is_string($token) && str_starts_with($token, '--')) {
+                $name = substr($token, 2);
+                if (in_array($name, $valueOptions, true) && $i + 1 < $count) {
+                    $next = $argv[$i + 1];
+                    if (is_string($next) && $next !== '' && !str_starts_with($next, '-')) {
+                        $normalized[] = $token . '=' . $next;
+                        $i++;
+                        continue;
+                    }
+                }
+            }
+            $normalized[] = $token;
+        }
+
+        return $normalized;
     }
 
     /**

@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.206.0
+Version 2.207.0 UNSTABLE
 
 # Установка
 
@@ -50,10 +50,10 @@ sitemapgenerator --config /path/to/my_sitemap.yaml
 
 ## Параметры командной строки
 
-- `--config` — обязательная опция, путь к YAML-конфигу.
-- `--sections` — список имён секций через запятую; обрабатываются только указанные секции, `refresh_interval` при этом соблюдается.
+- `--config` — обязательная опция, путь к YAML-конфигу. Поддерживаются обе формы: `--config /path/to/config.yaml` и `--config=/path/to/config.yaml`.
+- `--sections` — список имён секций через запятую (`--sections a,b` или `--sections=a,b`); обрабатываются только указанные секции, `refresh_interval` при этом соблюдается.
 - `--force` — перегенерировать все выбранные секции, игнорируя `refresh_interval`.
-- `--force-section=a,b` — принудительно перегенерировать указанные секции (добавляются к выбранным).
+- `--force-section a,b` — принудительно перегенерировать указанные секции (добавляются к выбранным); форма `--force-section=a,b` тоже работает.
 - `--validate` — проверить конфиг и файловые пути без генерации sitemap, подключения к БД, чтения/записи state и создания файлов. Выход 0 при успехе, 1 при ошибке; с `--verbose` выводит эффективные параметры секций.
 - `--example` — напечатать в stdout полную YAML-схему конфига с комментариями и значениями по умолчанию (не требует `--config`; удобно использовать как `sitemapgenerator --example > config.yaml`).
 - `--help` — справка.
@@ -73,8 +73,8 @@ sitemapgenerator --example | less
 ### Проверка конфигурации
 
 ```
-sitemapgenerator --config=/path/to/my_sitemap.yaml --validate
-sitemapgenerator --config=/path/to/my_sitemap.yaml --validate --verbose
+sitemapgenerator --config /path/to/my_sitemap.yaml --validate
+sitemapgenerator --config /path/to/my_sitemap.yaml --validate --verbose
 ```
 
 Проверяет YAML, схему и дополнительные файловые условия: существование/читаемость `file.path`/`csv.path` у включённых file/CSV-секций, доступность каталогов `output.directory`, `output.index_file`, `global.state_file` (если state используется) и секционных переопределений storage. Ничего не создаёт и не изменяет, в БД не ходит. Предупреждение о легаси-ключе `output.use_gzip` выводится только в этом режиме.
