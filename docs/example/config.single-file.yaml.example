@@ -13,7 +13,7 @@ output:
   # Каталог для файлов (используется для разрешения '$' в index_file)
   directory: '/var/www/example.com/sitemaps/'
   public_href: 'http://www.example.com/sitemaps/'
-  # Единый файл <urlset>; '$' = output.directory
+  # Единый файл <urlset>; ТОЛЬКО здесь '$' (в т.ч. '$/...') = output.directory
   index_file: '$sitemap.xml'
   gzip: false                 # в single_file режиме обязательно false
   date_format: 'iso8601'      # 'iso8601' | любой формат date(), например 'Y-m-d'

@@ -130,7 +130,7 @@ global:
   verbose: false                              # false: вывод на экран только с --verbose; true: всегда
   logging: false                              # true: писать лог в log_file независимо от verbose/--verbose
   log_file: '/var/log/sitemapgenerator.log'   # обязателен, если logging: true
-  state_file: '$/.sitemap-state.json'         # если не указан: <имя_конфига>.state.json
+  state_file: '$/.sitemap-state.json'         # '$' = каталог конфига (не output.directory); если не указан: <имя_конфига>.state.json
   suffix_width: 0                             # ширина номера файла: общее число цифр (0..10)
   offset: 0                                   # SQL OFFSET по умолчанию
   limit: 0                                    # максимум строк на секцию (0 = без ограничения)
@@ -148,7 +148,7 @@ global:
 output:
   directory: '/var/www/47news/www/sitemaps/'   # [ОБЯЗАТЕЛЬНО] каталог записи файлов sitemap
   public_href: 'https://47news.ru/sitemaps/'   # [ОБЯЗАТЕЛЬНО] публичный URL этого каталога
-  index_file: '/var/www/47news/www/sitemap.xml' # [ОБЯЗАТЕЛЬНО] путь к sitemap.xml; '$' = output.directory
+  index_file: '/var/www/47news/www/sitemap.xml' # [ОБЯЗАТЕЛЬНО] путь к sitemap.xml; '$' / '$/...' = output.directory (только здесь)
   filename_separator: '-'                      # разделитель префикса и номера файла
   gzip: true                                   # сжимать в .xml.gz
   date_format: 'iso8601'                       # 'iso8601' (c) | любой формат date(), напр. 'Y-m-d'
@@ -156,7 +156,8 @@ output:
 ```
 
 - `output.use_gzip` поддерживается как легаси-фоллбэк для `output.gzip`, если `gzip` не задан; при наличии обоих побеждает `output.gzip`. В `--validate` выводится предупреждение о deprecated-ключе.
-- `index_file` с префиксом `$` сохраняется в `output.directory`.
+- **Только для `output.index_file`**: префикс `$` (в том числе `$/...`) означает путь от `output.directory` (`$sitemap.xml` → `<output.directory>/sitemap.xml`, `$/sub/sitemap.xml` → `<output.directory>/sub/sitemap.xml`).
+- В остальных местах конфига (`global.state_file`, `filename` у file/CSV-секций) `$` означает каталог файла конфигурации, **а не** `output.directory`.
 
 ### Single-file режим (`output.single_file`)
 
@@ -247,7 +248,7 @@ sections:
 sections:
   countries:
     source: 'file'
-    filename: '$/countries.txt'          # '$' — каталог файла конфигурации; относительный путь — от каталога конфига
+    filename: '$/countries.txt'          # '$' — каталог файла конфигурации (не output.directory); относительный путь — от каталога конфига
     url_location: 'countries/%s/'
     url_priority: '0.5'
     url_changefreq: 'weekly'
