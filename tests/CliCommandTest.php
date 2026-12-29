@@ -170,7 +170,7 @@ final class CliCommandTest extends TestCase
         self::assertStringContainsString('not found!', $output);
     }
 
-    public function testValidateShowsLegacyUseGzipWarning(): void
+    public function testValidateRejectsLegacyUseGzip(): void
     {
         $dir = $this->createTempDir();
         $configPath = $this->writeConfig($dir, [], ['use_gzip' => false, 'gzip' => null]);
@@ -182,10 +182,8 @@ final class CliCommandTest extends TestCase
 
         [$code, $output] = $this->runCli('--config=' . escapeshellarg($configPath) . ' --validate');
 
-        self::assertSame(0, $code);
-        self::assertStringContainsString('WARNING:', $output);
-        self::assertStringContainsString('output.use_gzip', $output);
-        self::assertStringContainsString('Config OK:', $output);
+        self::assertSame(1, $code);
+        self::assertStringContainsString("Option 'output.use_gzip' is not allowed, use 'output.gzip'", $output);
     }
 
     public function testLoggingWritesFileIndependentlyOfVerbose(): void

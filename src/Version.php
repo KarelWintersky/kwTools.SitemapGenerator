@@ -6,11 +6,11 @@ namespace Arris\SitemapGenerator;
 
 final class Version
 {
-    public const VERSION = '2.212.2';
+    public const VERSION = '2.300.0';
 
     public const NAME = 'KW Sitemap Generator';
 
-    public const STABLE = false;
+    public const STABLE = true;
 
     public static function full(?bool $stable = null): string
     {

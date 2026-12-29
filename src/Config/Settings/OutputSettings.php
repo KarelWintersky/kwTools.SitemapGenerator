@@ -24,13 +24,9 @@ final class OutputSettings
      */
     public static function fromArray(array $raw): self
     {
-        if (array_key_exists('gzip', $raw)) {
-            $gzip = (bool)$raw['gzip'];
-        } elseif (array_key_exists('use_gzip', $raw)) {
-            $gzip = (bool)$raw['use_gzip'];
-        } else {
-            $gzip = GlobalSettings::DEFAULT_GZIP;
-        }
+        $gzip = array_key_exists('gzip', $raw)
+            ? (bool)$raw['gzip']
+            : GlobalSettings::DEFAULT_GZIP;
 
         return new self(
             directory: (string)($raw['directory'] ?? ''),

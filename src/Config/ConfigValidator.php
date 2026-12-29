@@ -40,7 +40,7 @@ final class ConfigValidator
 
     private const OUTPUT_KEYS = [
         'directory', 'public_href', 'index_file', 'filename_separator',
-        'gzip', 'use_gzip', 'date_format', 'single_file',
+        'gzip', 'date_format', 'single_file',
     ];
 
     private const LIMITS_KEYS = ['urls_per_file', 'bytes_per_file'];
@@ -178,7 +178,7 @@ final class ConfigValidator
                 throw new ConfigException("Option '{$key}' is not allowed, use '{$target}'");
             }
             if (!in_array($key, self::GLOBAL_KEYS, true)) {
-                $this->warnings[] = "Option 'global.{$key}' is unknown (ignored)";
+                throw new ConfigException("Option 'global.{$key}' is unknown");
             }
         }
 
@@ -231,7 +231,12 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $output */
         $output = $raw['output'];
-        $this->warnUnknownOptionKeys('output', $output, self::OUTPUT_KEYS);
+
+        if (array_key_exists('use_gzip', $output)) {
+            throw new ConfigException("Option 'output.use_gzip' is not allowed, use 'output.gzip'");
+        }
+
+        $this->assertKnownOptionKeys('output', $output, self::OUTPUT_KEYS);
 
         foreach (['directory', 'public_href', 'index_file'] as $key) {
             if (!isset($output[$key]) || !is_string($output[$key]) || trim($output[$key]) === '') {
@@ -249,11 +254,6 @@ final class ConfigValidator
 
         if (isset($output['single_file'])) {
             $this->boolValue($output['single_file'], 'output.single_file');
-        }
-
-        if (isset($output['use_gzip'])) {
-            $this->boolValue($output['use_gzip'], 'output.use_gzip');
-            $this->warnings[] = "Option 'output.use_gzip' is deprecated; use 'output.gzip'";
         }
 
         if (isset($output['date_format'])
@@ -277,7 +277,7 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $limits */
         $limits = $raw['limits'];
-        $this->warnUnknownOptionKeys('limits', $limits, self::LIMITS_KEYS);
+        $this->assertKnownOptionKeys('limits', $limits, self::LIMITS_KEYS);
 
         if (isset($limits['urls_per_file'])) {
             $value = $this->intValue($limits['urls_per_file'], 'limits.urls_per_file');
@@ -312,7 +312,7 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $sleep */
         $sleep = $raw['sleep'];
-        $this->warnUnknownOptionKeys('sleep', $sleep, self::SLEEP_KEYS);
+        $this->assertKnownOptionKeys('sleep', $sleep, self::SLEEP_KEYS);
 
         foreach (['between_sections', 'between_chunks'] as $key) {
             if (isset($sleep[$key])) {
@@ -338,7 +338,7 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $rootPage */
         $rootPage = $raw['root_page'];
-        $this->warnUnknownOptionKeys('root_page', $rootPage, self::ROOT_PAGE_KEYS);
+        $this->assertKnownOptionKeys('root_page', $rootPage, self::ROOT_PAGE_KEYS);
 
         if (isset($rootPage['enabled'])) {
             $this->boolValue($rootPage['enabled'], 'root_page.enabled');
@@ -386,7 +386,7 @@ final class ConfigValidator
      */
     private function validateDatabase(array $database): void
     {
-        $this->warnUnknownOptionKeys('database', $database, self::DATABASE_KEYS);
+        $this->assertKnownOptionKeys('database', $database, self::DATABASE_KEYS);
         $driver = $database['driver'] ?? DatabaseSettings::DEFAULT_DRIVER;
         if (!is_string($driver) || !in_array($driver, self::DB_DRIVERS, true)) {
             throw new ConfigException(
@@ -442,7 +442,7 @@ final class ConfigValidator
                 );
             }
             if (!in_array($key, self::SECTION_TOP_KEYS, true)) {
-                $this->warnings[] = "Section '{$name}': unknown option '{$key}' (ignored)";
+                throw new ConfigException("Section '{$name}': unknown option '{$key}'");
             }
         }
 
@@ -500,7 +500,7 @@ final class ConfigValidator
         }
         /** @var array<string, mixed> $url */
         $url = is_array($section['url'] ?? null) ? $section['url'] : [];
-        $this->warnUnknownBlockKeys($name, 'url', $url, ['location', 'priority', 'changefreq']);
+        $this->assertKnownBlockKeys($name, 'url', $url, ['location', 'priority', 'changefreq']);
 
         if ($source !== Section::SOURCE_ROOT) {
             $location = $url['location'] ?? null;
@@ -546,7 +546,7 @@ final class ConfigValidator
         }
         /** @var array<string, mixed> $sleep */
         $sleep = $section['sleep'];
-        $this->warnUnknownBlockKeys($name, 'sleep', $sleep, ['between_sections', 'between_chunks']);
+        $this->assertKnownBlockKeys($name, 'sleep', $sleep, ['between_sections', 'between_chunks']);
 
         foreach (['between_sections', 'between_chunks'] as $key) {
             if (isset($sleep[$key])) {
@@ -568,7 +568,7 @@ final class ConfigValidator
         }
         /** @var array<string, mixed> $sql */
         $sql = $section['sql'];
-        $this->warnUnknownBlockKeys($name, 'sql', $sql, [
+        $this->assertKnownBlockKeys($name, 'sql', $sql, [
             'fetch_mode', 'count_request', 'count_value',
             'data_request', 'data_id', 'data_lastmod',
         ]);
@@ -630,7 +630,7 @@ final class ConfigValidator
         }
         /** @var array<string, mixed> $file */
         $file = is_array($section['file'] ?? null) ? $section['file'] : [];
-        $this->warnUnknownBlockKeys($name, 'file', $file, ['path']);
+        $this->assertKnownBlockKeys($name, 'file', $file, ['path']);
 
         if (!isset($file['path']) || !is_string($file['path']) || trim($file['path']) === '') {
             throw new ConfigException("Section '{$name}': missing 'file.path'");
@@ -652,7 +652,7 @@ final class ConfigValidator
                 "Section '{$name}': unknown option 'csv.delimeter' (did you mean 'csv.delimiter'?)"
             );
         }
-        $this->warnUnknownBlockKeys($name, 'csv', $csv, [
+        $this->assertKnownBlockKeys($name, 'csv', $csv, [
             'path', 'data_id', 'data_lastmod', 'data_changefreq', 'data_priority', 'delimiter', 'enclosure',
         ]);
 
@@ -686,11 +686,11 @@ final class ConfigValidator
      * @param array<string, mixed> $values
      * @param array<int, string>   $allowed
      */
-    private function warnUnknownOptionKeys(string $prefix, array $values, array $allowed): void
+    private function assertKnownOptionKeys(string $prefix, array $values, array $allowed): void
     {
         foreach ($values as $key => $value) {
             if (!in_array((string)$key, $allowed, true)) {
-                $this->warnings[] = "Option '{$prefix}.{$key}' is unknown (ignored)";
+                throw new ConfigException("Option '{$prefix}.{$key}' is unknown");
             }
         }
     }
@@ -699,11 +699,11 @@ final class ConfigValidator
      * @param array<string, mixed> $block
      * @param array<int, string>   $allowed
      */
-    private function warnUnknownBlockKeys(string $name, string $blockName, array $block, array $allowed): void
+    private function assertKnownBlockKeys(string $name, string $blockName, array $block, array $allowed): void
     {
         foreach ($block as $key => $value) {
             if (!in_array((string)$key, $allowed, true)) {
-                $this->warnings[] = "Section '{$name}': unknown option '{$blockName}.{$key}' (ignored)";
+                throw new ConfigException("Section '{$name}': unknown option '{$blockName}.{$key}'");
             }
         }
     }

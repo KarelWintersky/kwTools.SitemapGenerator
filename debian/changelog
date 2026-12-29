@@ -1,3 +1,13 @@
+kwsitemapgenerator (2.300.0) stable; urgency=medium
+
+  * [*] stable release
+  * [*] ConfigValidator: неизвестные ключи во всех блоках (global/output/limits/sleep/database/root_page, секции и url/sql/csv/file/sleep) теперь ошибка валидации вместо warning
+  * [*] output.use_gzip удалён: в YAML жёсткая ошибка с подсказкой использовать output.gzip (legacy INI-адаптер по-прежнему преобразует use_gzip)
+  * [*] README: исправлено поведение ошибок для none/partial/full, удалён раздел «Скорость работы», актуализированы описания схемы и примеров
+  * [*] удалён legacy-фоллбэк output.use_gzip из OutputSettings и SingleFileConfigValidator, обновлены тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Wed, 30 Dec 2026 06:00:00 +0300
+
 kwsitemapgenerator (2.212.2) unstable; urgency=medium
 
   * [*] Messenger: добавлен опциональный поток для warning/error (по умолчанию STDERR)

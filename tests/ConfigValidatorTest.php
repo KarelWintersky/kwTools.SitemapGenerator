@@ -214,25 +214,15 @@ final class ConfigValidatorTest extends TestCase
         self::assertSame(86400, $section->refreshInterval);
     }
 
-    public function testOutputUseGzipLegacyFallbackAndWarning(): void
+    public function testOutputUseGzipIsRejectedWithHint(): void
     {
-        $dir = $this->createTempDir();
         $config = $this->baseConfig([], [
             'output' => ['use_gzip' => false],
         ]);
-        $configPath = $dir . '/config.yaml';
-        file_put_contents($configPath, Yaml::dump($config, 10));
 
-        $loaded = ConfigLoader::load($configPath);
-        self::assertFalse($loaded->global->output->gzip);
-        self::assertNotEmpty($loaded->validationWarnings);
-        self::assertStringContainsString('output.use_gzip', $loaded->validationWarnings[0]);
-
-        $config['output']['gzip'] = true;
-        file_put_contents($configPath, Yaml::dump($config, 10));
-        $loaded = ConfigLoader::load($configPath);
-        self::assertTrue($loaded->global->output->gzip);
-        self::assertNotEmpty($loaded->validationWarnings);
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Option 'output.use_gzip' is not allowed, use 'output.gzip'");
+        (new ConfigValidator())->validate($config);
     }
 
     public function testLoggingRequiresLogFile(): void
@@ -578,14 +568,14 @@ final class ConfigValidatorTest extends TestCase
         (new ConfigValidator())->validate($config);
     }
 
-    public function testGlobalSqlFetchModeIsIgnored(): void
+    public function testGlobalSqlFetchModeIsRejected(): void
     {
         $config = $this->sqlSectionConfig();
         $config['global']['sql_fetch_mode'] = 'chunks';
 
-        // database.sql_fetch_mode = auto -> stream для sqlite, count не нужен
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Option 'global.sql_fetch_mode' is unknown");
         (new ConfigValidator())->validate($config);
-        $this->addToAssertionCount(1);
     }
 
     public function testDatabaseChunksModeRequiresCountAndSectionCanOverride(): void
@@ -761,18 +751,25 @@ final class ConfigValidatorTest extends TestCase
         }
     }
 
-    public function testUnknownKeysProduceWarningsAndAreIgnored(): void
+    public function testUnknownKeysInSectionsAreRejected(): void
     {
         $config = $this->baseConfig();
         $config['sections']['pages']['foo'] = 'bar';
+        try {
+            (new ConfigValidator())->validate($config);
+            self::fail('Expected ConfigException for unknown section option');
+        } catch (ConfigException $e) {
+            self::assertStringContainsString("Section 'pages': unknown option 'foo'", $e->getMessage());
+        }
+
+        $config = $this->baseConfig();
         $config['sections']['pages']['url']['baz'] = 1;
-
-        $validator = new ConfigValidator();
-        $validator->validate($config);
-        $warnings = $validator->getWarnings();
-
-        self::assertTrue(array_filter($warnings, static fn(string $w): bool => str_contains($w, "unknown option 'foo'")) !== []);
-        self::assertTrue(array_filter($warnings, static fn(string $w): bool => str_contains($w, "unknown option 'url.baz'")) !== []);
+        try {
+            (new ConfigValidator())->validate($config);
+            self::fail('Expected ConfigException for unknown block option');
+        } catch (ConfigException $e) {
+            self::assertStringContainsString("Section 'pages': unknown option 'url.baz'", $e->getMessage());
+        }
     }
 
     public function testLegacySitehrefAliasIsRejected(): void
@@ -784,30 +781,25 @@ final class ConfigValidatorTest extends TestCase
         (new ConfigValidator())->validate($config);
     }
 
-    public function testUnknownKeysInGlobalBlocksProduceWarnings(): void
+    public function testUnknownKeysInGlobalBlocksAreRejected(): void
     {
-        $config = $this->baseConfig([], [
-            'global' => ['unknown_global' => 1],
-            'output' => ['unknown_output' => 1],
-            'limits' => ['urls_per_file' => 50000, 'unknown_limits' => 1],
-            'sleep' => ['between_sections' => 0, 'unknown_sleep' => 1],
-            'database' => ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite', 'unknown_db' => 1],
-            'root_page' => ['enabled' => false, 'unknown_root' => 1],
-        ]);
+        $cases = [
+            [['global' => ['unknown_global' => 1]], "Option 'global.unknown_global' is unknown"],
+            [['output' => ['unknown_output' => 1]], "Option 'output.unknown_output' is unknown"],
+            [['limits' => ['urls_per_file' => 50000, 'unknown_limits' => 1]], "Option 'limits.unknown_limits' is unknown"],
+            [['sleep' => ['between_sections' => 0, 'unknown_sleep' => 1]], "Option 'sleep.unknown_sleep' is unknown"],
+            [['database' => ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite', 'unknown_db' => 1]], "Option 'database.unknown_db' is unknown"],
+            [['root_page' => ['enabled' => false, 'unknown_root' => 1]], "Option 'root_page.unknown_root' is unknown"],
+        ];
 
-        $validator = new ConfigValidator();
-        $validator->validate($config);
-        $warnings = implode("\n", $validator->getWarnings());
-
-        foreach ([
-            "Option 'global.unknown_global' is unknown",
-            "Option 'output.unknown_output' is unknown",
-            "Option 'limits.unknown_limits' is unknown",
-            "Option 'sleep.unknown_sleep' is unknown",
-            "Option 'database.unknown_db' is unknown",
-            "Option 'root_page.unknown_root' is unknown",
-        ] as $expected) {
-            self::assertStringContainsString($expected, $warnings);
+        foreach ($cases as [$extra, $expected]) {
+            $config = $this->baseConfig([], $extra);
+            try {
+                (new ConfigValidator())->validate($config);
+                self::fail("Expected ConfigException containing: {$expected}");
+            } catch (ConfigException $e) {
+                self::assertStringContainsString($expected, $e->getMessage());
+            }
         }
     }
 

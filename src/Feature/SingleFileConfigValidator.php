@@ -60,12 +60,7 @@ final class SingleFileConfigValidator
         /** @var array<string, mixed> $output */
         $output = is_array($raw['output'] ?? null) ? $raw['output'] : [];
 
-        $gzip = true;
-        if (array_key_exists('gzip', $output)) {
-            $gzip = (bool)$output['gzip'];
-        } elseif (array_key_exists('use_gzip', $output)) {
-            $gzip = (bool)$output['use_gzip'];
-        }
+        $gzip = array_key_exists('gzip', $output) ? (bool)$output['gzip'] : true;
         if ($gzip) {
             throw new ConfigException(
                 "Option 'output.gzip' must be false when 'output.single_file' is true"

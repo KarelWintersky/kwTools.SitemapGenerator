@@ -92,8 +92,6 @@ output:
 
   # Сжимать файлы в .xml.gz
   gzip: {{GZIP}}
-  # Легаси-алиас (fallback, если gzip не задан; в --validate будет предупреждение):
-  # use_gzip: true
 
   # 'iso8601' или любой формат date(), например 'Y-m-d'
   date_format: '{{DATE_FORMAT}}'

@@ -90,17 +90,15 @@ final class SingleFileConfigValidatorTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    public function testUseGzipLegacyFalseAllowsSingleFile(): void
+    public function testUseGzipLegacyIsRejectedWithHint(): void
     {
         $config = $this->baseConfig();
         unset($config['output']['gzip']);
         $config['output']['use_gzip'] = false;
 
-        $validator = new ConfigValidator();
-        $validator->validate($config);
-
-        self::assertNotEmpty($validator->getWarnings());
-        self::assertStringContainsString('output.use_gzip', $validator->getWarnings()[0]);
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Option 'output.use_gzip' is not allowed, use 'output.gzip'");
+        (new ConfigValidator())->validate($config);
     }
 
     #[DataProvider('invalidSingleFileProvider')]

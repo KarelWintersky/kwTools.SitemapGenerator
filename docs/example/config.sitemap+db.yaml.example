@@ -22,6 +22,10 @@ global:
   starting_suffix: 1       # первый номер файла секции
   refresh_interval: 0      # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
 
+  # Транзакционность записи multi-file sitemap:
+  # 'none'/false (по умолчанию), 'partial', 'full'/true
+  # transactional: 'none'
+
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Параметры вывода sitemap-файлов
 output:
   # Директория, куда записываются файлы сайтмапов
@@ -38,7 +42,6 @@ output:
   filename_separator: '-'
 
   # Использовать ли gzip-сжатие (по умолчанию true).
-  # Легаси-ключ output.use_gzip поддерживается как fallback, но в --validate будет предупреждение.
   gzip: true
 
   # Формат даты: 'iso8601' (2004-12-23T18:00:15+00:00) или любой формат date() (например 'Y-m-d')
