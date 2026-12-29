@@ -38,61 +38,54 @@ CREATE INDEX articles_s_hidden_IDX USING HASH ON articles (s_hidden,s_draft);
 
 ## Перенесено 29.12.2026 из TODO_NEWCONFIG.md
 
-### Переименование ключей секций - рассматривается
+### Переименование ключей секций
 
 - `sections.*.radical` -> `sections.*.file_prefix`
+  - [ОТКЛОНЕНО] неясно зачем; `radical` остаётся (полный контроль имени файла уже дают `filename_mask`, `suffix_width`, `starting_suffix`).
 
-неясно зачем
+- `sections.*.url_location` -> `url.location`
+  - [DONE: 2.206.0] перенесено в блок `url` как `url.location`.
 
-- `sections.*.url_location` -> `sections.*.location`
+- `sections.*.url_priority` -> `url.priority`
+  - [DONE: 2.206.0] `url.priority`.
 
-Разумно
-
-- `sections.*.url_priority` -> `sections.*.priority`
-
-Разумно
-
-- `sections.*.url_changefreq` -> `sections.*.changefreq`
-
-Разумно
+- `sections.*.url_changefreq` -> `url.changefreq`
+  - [DONE: 2.206.0] `url.changefreq`.
 
 - `sections.*.site_href` / `sitehref` -> `sections.*.href`
-
-Хм...
+  - [ЧАСТИЧНО / ОБСУЖДАЕТСЯ] `site_href` остался override для `global.href`; старый алиас `sitehref` пока читается в `Section::fromArray`.
+  - Предложение: оставить `site_href` (явно указывает, что перекрывается `global.href`), от переименования в `href` отказаться (можно спутать с `url.location`); legacy-алиас `sitehref` удалить в `3.0.0` как жёсткую ошибку.
 
 - `sections.*.use_gzip` -> `sections.*.output.gzip` (вложенный блок output)
-
-Вложенный блок output отказать! 
+  - [ОТКЛОНЕНО] вложенный `output` в секции не вводим; `use_gzip` остаётся override `output.gzip`.
 
 - `sections.*.sitemaps_storage` -> `sections.*.output.directory` (вложенный блок output)
+  - [ОТКЛОНЕНО] вложенный `output` в секции не вводим; `sitemaps_storage` остаётся override `output.directory`.
 
-Вложенный блок output отказать!
-
-- `sections.*.sleep_between_sections` / `sleep_between_chunks` -> `sections.*.sleep.between_sections` / `between_chunks` (вложенный блок sleep)
-
-Вложенный блок sleep отказать!
+- `sections.*.sleep_between_sections` / `sleep_between_chunks` -> `sleep.*`
+  - [DONE: 2.206.0] перенесены в блок `sleep` (`between_sections`, `between_chunks`). Более ранняя пометка «вложенный sleep отказать» устарела — блок принят в иерархии 2.206.0.
 
 ### Вложенные блоки секций
 
-- SQL-секция: сгруппировать плоские ключи в блок `sql:`
-  - `sql_count_request` -> `sql.count`
-  - `sql_count_value` -> `sql.count_column`
-  - `sql_data_request` -> `sql.data`
-  - `sql_data_id` -> `sql.id_column`
-  - `sql_data_lastmod` объединить с общим `lastmod`
-- File-секция: `filename` -> `file.path`
-
-а смысл? 
+- [DONE: 2.206.0] SQL-секция сгруппирована в блок `sql:`:
+  - `sql_count_request` -> `sql.count_request`
+  - `sql_count_value` -> `sql.count_value`
+  - `sql_data_request` -> `sql.data_request`
+  - `sql_data_id` -> `sql.data_id`
+  - `sql_data_lastmod` -> `sql.data_lastmod` (объединение с общим `lastmod` не делали: `lastmod` остался fallback на уровне секции)
+  - `sql_fetch_mode` / `offset` / `limit` -> `sql.fetch_mode` / `sql.offset` / `sql.limit`
+- [DONE: 2.206.0] CSV-секция сгруппирована в блок `csv:` (`path`, `data_id`, `data_lastmod`, `data_changefreq`, `data_priority`, `delimiter`, `enclosure`).
+- [DONE: 2.206.0] File-секция: `filename` -> `file.path`.
+- [DONE: 2.206.0] `sleep`: `between_sections`, `between_chunks`.
+- [DONE: 2.206.0] Старые плоские ключи секций — жёсткая ошибка с подсказкой нового пути; неизвестные ключи — warning + игнорирование (в `3.0.0` станут ошибкой).
 
 ### lastmod - легаси
 
-- заменить магическую строку `'NOW()'` на токен `'now'` (сейчас поддержаны `'NOW()'` и фиксированная дата/колонка)
+- заменить магическую строку `'NOW()'` на токен `'now'`
+  - [ОТКЛОНЕНО] оставляем `'NOW()'` (наряду с колонкой/фиксированной датой) — привычно и работает.
 
-А смысл? Пускай будет магическая строка NOW()
+### DTO-блоки
 
-### Прочее
-
-- Разбиение `GlobalSettings` на DTO-блоки (App/Site/Output/Limits/Throttle/RootPage) — опционально, архитектурное
-
-I like it.
-
+- [DONE: 2.206.0] DTO-блоки секций: `SqlSettings`, `UrlSettings`, `CsvSettings`, `FileSettings`, `SleepSettings` в `src/Config/Settings/`; `Section` использует их.
+- [TODO] Разбиение `GlobalSettings` на DTO-блоки (`App/Global`, `Site/Href`, `Output`, `Limits`, `Sleep`, `RootPage`) — архитектурное, без изменения формата конфига.
+  - Предложение по решению: вынести поля по блокам в `src/Config/Settings/` (`OutputSettings`, `LimitsSettings`, `SleepSettings`, `RootPageSettings` + глобальные `href/verbose/logging/logFile/stateFile/suffixWidth/offset/limit/startingSuffix/refreshInterval`); `Config` хранит отдельные readonly-объекты вместо одного `GlobalSettings`; на переходный период можно оставить `GlobalSettings` фасадом/агрегатом, чтобы не ломать потребителей; обновить `Generator`, `ConfigPreflight`, `Command`, `ExampleScheme`, `SingleFile*`, тесты. Конфиг и CLI не затрагиваются — только внутренняя структура.
