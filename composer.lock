@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f365beeaca7986a7108236d5315ffd8e",
+    "content-hash": "d875a18d03b17af704c2b85ddc692c56",
     "packages": [
         {
             "name": "karelwintersky/arris.database",

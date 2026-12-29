@@ -56,11 +56,26 @@ final class ConfigValidatorTest extends TestCase
         ]);
     }
 
+    private function csvConfig(array $section = []): array
+    {
+        $config = $this->baseConfig();
+        $config['sections'] = [
+            'products' => array_replace([
+                'source' => 'csv',
+                'filename' => 'products.csv',
+                'csv_data_id' => 'slug',
+                'url_location' => 'products/%s/',
+            ], $section),
+        ];
+
+        return $config;
+    }
+
     public function testExampleConfigIsValid(): void
     {
         $config = ConfigLoader::load(dirname(__DIR__) . '/docs/example/config.sitemap+db.yaml.example');
 
-        self::assertCount(3, $config->sections);
+        self::assertCount(4, $config->sections);
         self::assertNotNull($config->database);
     }
 
@@ -576,5 +591,103 @@ final class ConfigValidatorTest extends TestCase
         $loaded = ConfigLoader::load($configPath);
 
         self::assertSame('stream', $loaded->database?->sqlFetchMode);
+    }
+
+    public function testCsvSectionIsValidWithOptionalColumnsAndDialect(): void
+    {
+        $config = $this->csvConfig([
+            'csv_data_lastmod' => 'updated',
+            'csv_data_changefreq' => 'freq',
+            'csv_data_priority' => 'weight',
+            'csv_delimiter' => ';',
+            'csv_enclosure' => "'",
+        ]);
+
+        (new ConfigValidator())->validate($config);
+        $this->addToAssertionCount(1);
+    }
+
+    #[DataProvider('invalidCsvConfigProvider')]
+    public function testInvalidCsvConfigIsRejected(callable $mutator, string $expectedMessage): void
+    {
+        $config = $mutator($this->csvConfig());
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        (new ConfigValidator())->validate($config);
+    }
+
+    public static function invalidCsvConfigProvider(): array
+    {
+        return [
+            'missing filename' => [
+                static function (array $c): array {
+                    unset($c['sections']['products']['filename']);
+                    return $c;
+                },
+                "missing 'filename'",
+            ],
+            'missing id column' => [
+                static function (array $c): array {
+                    unset($c['sections']['products']['csv_data_id']);
+                    return $c;
+                },
+                "missing 'csv_data_id'",
+            ],
+            'non-string column' => [
+                static function (array $c): array {
+                    $c['sections']['products']['csv_data_priority'] = 0.5;
+                    return $c;
+                },
+                "must be a column name",
+            ],
+            'delimeter typo' => [
+                static function (array $c): array {
+                    $c['sections']['products']['csv_delimeter'] = ';';
+                    return $c;
+                },
+                "unknown option 'csv_delimeter' (did you mean 'csv_delimiter'?)",
+            ],
+            'multi-byte delimiter' => [
+                static function (array $c): array {
+                    $c['sections']['products']['csv_delimiter'] = '||';
+                    return $c;
+                },
+                "'csv_delimiter' must be a single byte",
+            ],
+            'empty enclosure' => [
+                static function (array $c): array {
+                    $c['sections']['products']['csv_enclosure'] = '';
+                    return $c;
+                },
+                "'csv_enclosure' must be a single byte",
+            ],
+            'same delimiter and enclosure' => [
+                static function (array $c): array {
+                    $c['sections']['products']['csv_delimiter'] = '"';
+                    return $c;
+                },
+                'CSV delimiter and enclosure must differ',
+            ],
+        ];
+    }
+
+    public function testCsvSectionAllowsOmittedPriorityAndChangefreq(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, Yaml::dump($this->csvConfig(), 10));
+
+        $loaded = ConfigLoader::load($configPath);
+        $section = $loaded->sections[0];
+
+        self::assertNull($section->urlPriority);
+        self::assertNull($section->urlChangefreq);
+
+        $yaml = Yaml::dump($this->baseConfig(), 10);
+        file_put_contents($configPath, $yaml);
+        $fileLoaded = ConfigLoader::load($configPath);
+        self::assertSame(0.5, $fileLoaded->sections[0]->urlPriority);
+        self::assertSame('never', $fileLoaded->sections[0]->urlChangefreq);
     }
 }

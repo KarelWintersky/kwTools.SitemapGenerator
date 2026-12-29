@@ -225,7 +225,7 @@ final class SqlProvider implements DataProviderInterface
     /**
      * @param array<string, mixed> $raw
      * @param array<mixed>         $rowData
-     * @return array{0: string, 1: int|string|null, 2: string}|null
+     * @return array{0: string, 1: int|string|null, 2: string, 3: null, 4: null}|null
      */
     private function extractRow(array $raw, array $rowData): ?array
     {
@@ -253,7 +253,7 @@ final class SqlProvider implements DataProviderInterface
             }
         }
 
-        return [sprintf($raw['url_location'], $id), $lastmod, (string)$id];
+        return [sprintf($raw['url_location'], $id), $lastmod, (string)$id, null, null];
     }
 
     private function buildStreamQuery(string $dataRequest): string

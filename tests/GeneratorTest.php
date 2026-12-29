@@ -488,4 +488,101 @@ YAML;
         $contents = (string)file_get_contents($dir . '/out/pages-1.xml');
         self::assertStringContainsString('<lastmod>2024-01-02</lastmod>', $contents);
     }
+
+    public function testCsvGenerationMetadataFallbacksAndState(): void
+    {
+        $dir = $this->createTempDir();
+        file_put_contents($dir . '/pages.csv', "slug;date;freq;weight\nfirst;2024-03-01;daily;0\nsecond;;;\nthird;;;0.00001\n");
+        $config = <<<YAML
+global:
+  href: 'http://example.test/'
+  refresh_interval: '24h'
+output:
+  directory: '{$dir}/out/'
+  public_href: 'http://example.test/sitemaps/'
+  index_file: '\$sitemap.xml'
+  gzip: false
+  date_format: 'Y-m-d'
+limits:
+  urls_per_file: 2
+  bytes_per_file: 50m
+sections:
+  products:
+    source: 'csv'
+    radical: 'products'
+    filename: 'pages.csv'
+    csv_delimiter: ';'
+    csv_data_id: 'slug'
+    csv_data_lastmod: 'date'
+    csv_data_changefreq: 'freq'
+    csv_data_priority: 'weight'
+    url_location: 'products/%s/'
+    url_changefreq: 'weekly'
+    url_priority: 0.7
+    lastmod: '2024-02-02'
+YAML;
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, $config);
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+
+        $dom = new DOMDocument();
+        self::assertTrue($dom->load($dir . '/out/products-1.xml'));
+        self::assertSame('http://example.test/products/first/', $dom->getElementsByTagName('loc')->item(0)?->textContent);
+        self::assertSame('2024-03-01', $dom->getElementsByTagName('lastmod')->item(0)?->textContent);
+        self::assertSame('daily', $dom->getElementsByTagName('changefreq')->item(0)?->textContent);
+        self::assertSame('0', $dom->getElementsByTagName('priority')->item(0)?->textContent);
+        self::assertSame('http://example.test/products/second/', $dom->getElementsByTagName('loc')->item(1)?->textContent);
+        self::assertSame('2024-02-02', $dom->getElementsByTagName('lastmod')->item(1)?->textContent);
+        self::assertSame('weekly', $dom->getElementsByTagName('changefreq')->item(1)?->textContent);
+        self::assertSame('0.7', $dom->getElementsByTagName('priority')->item(1)?->textContent);
+
+        $dom2 = new DOMDocument();
+        self::assertTrue($dom2->load($dir . '/out/products-2.xml'));
+        self::assertSame('http://example.test/products/third/', $dom2->getElementsByTagName('loc')->item(0)?->textContent);
+        self::assertSame('0.00001', $dom2->getElementsByTagName('priority')->item(0)?->textContent);
+
+        $state = (new StateStore($configPath . '.state.json'))->load();
+        $products = $state->sections['products'];
+        self::assertSame('csv', $products->source['type'] ?? null);
+        self::assertNotNull($products->source['md5'] ?? null);
+        self::assertSame(3, $products->urlsTotal);
+        self::assertSame('first', $products->files[0]['id_first']);
+        self::assertSame('second', $products->files[0]['id_last']);
+        self::assertSame(md5('first,second'), $products->files[0]['ids_md5']);
+        self::assertSame('third', $products->files[1]['id_first']);
+        self::assertSame(md5('third'), $products->files[1]['ids_md5']);
+    }
+
+    public function testCsvOmitsMissingChangefreqAndPriority(): void
+    {
+        $dir = $this->createTempDir();
+        file_put_contents($dir . '/pages.csv', "slug,date\nfoo,\n");
+        $config = <<<YAML
+global:
+  href: 'http://example.test/'
+output:
+  directory: '{$dir}/out/'
+  public_href: 'http://example.test/sitemaps/'
+  index_file: '\$sitemap.xml'
+  gzip: false
+  date_format: 'Y-m-d'
+sections:
+  pages:
+    source: 'csv'
+    filename: 'pages.csv'
+    csv_data_id: 'slug'
+    csv_data_lastmod: 'date'
+    url_location: 'pages/%s/'
+YAML;
+        $configPath = $dir . '/config.yaml';
+        file_put_contents($configPath, $config);
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+
+        $xml = (string)file_get_contents($dir . '/out/pages-1.xml');
+        self::assertStringContainsString('<loc>http://example.test/pages/foo/</loc>', $xml);
+        self::assertStringNotContainsString('<changefreq>', $xml);
+        self::assertStringNotContainsString('<priority>', $xml);
+    }
 }

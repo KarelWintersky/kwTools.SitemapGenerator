@@ -59,9 +59,9 @@ final class SqlProviderTest extends TestCase
         $urls = iterator_to_array($provider->yieldUrls());
 
         self::assertSame([
-            ['articles/1/', '2024-01-01 12:00:00', '1'],
-            ['articles/2/', '2024-02-03 15:30:00', '2'],
-            ['articles/3/', '2024-03-04 00:00:00', '3'],
+            ['articles/1/', '2024-01-01 12:00:00', '1', null, null],
+            ['articles/2/', '2024-02-03 15:30:00', '2', null, null],
+            ['articles/3/', '2024-03-04 00:00:00', '3', null, null],
         ], $urls);
     }
 
@@ -92,9 +92,9 @@ final class SqlProviderTest extends TestCase
         $urls = iterator_to_array($provider->yieldUrls());
 
         self::assertSame([
-            ['articles/1/', null, '1'],
-            ['articles/2/', null, '2'],
-            ['articles/3/', null, '3'],
+            ['articles/1/', null, '1', null, null],
+            ['articles/2/', null, '2', null, null],
+            ['articles/3/', null, '3', null, null],
         ], $urls);
     }
 
@@ -159,7 +159,7 @@ final class SqlProviderTest extends TestCase
 
         $urls = iterator_to_array($provider->yieldUrls());
 
-        self::assertSame([['articles/2/', '2024-02-03 15:30:00', '2']], $urls);
+        self::assertSame([['articles/2/', '2024-02-03 15:30:00', '2', null, null]], $urls);
     }
 
     public function testOffsetWithoutLimit(): void
@@ -169,8 +169,8 @@ final class SqlProviderTest extends TestCase
         $urls = iterator_to_array($provider->yieldUrls());
 
         self::assertSame([
-            ['articles/2/', '2024-02-03 15:30:00', '2'],
-            ['articles/3/', '2024-03-04 00:00:00', '3'],
+            ['articles/2/', '2024-02-03 15:30:00', '2', null, null],
+            ['articles/3/', '2024-03-04 00:00:00', '3', null, null],
         ], $urls);
     }
 
@@ -188,7 +188,7 @@ final class SqlProviderTest extends TestCase
 
         $urls = iterator_to_array($provider->yieldUrls());
 
-        self::assertSame([['articles/1/', '2024-01-01 12:00:00', '1']], $urls);
+        self::assertSame([['articles/1/', '2024-01-01 12:00:00', '1', null, null]], $urls);
     }
 
     public function testOffsetAndLimitAcrossChunks(): void
@@ -198,8 +198,8 @@ final class SqlProviderTest extends TestCase
         $urls = iterator_to_array($provider->yieldUrls());
 
         self::assertSame([
-            ['articles/2/', '2024-02-03 15:30:00', '2'],
-            ['articles/3/', '2024-03-04 00:00:00', '3'],
+            ['articles/2/', '2024-02-03 15:30:00', '2', null, null],
+            ['articles/3/', '2024-03-04 00:00:00', '3', null, null],
         ], $urls);
     }
 
@@ -253,9 +253,9 @@ final class SqlProviderTest extends TestCase
         $urls = iterator_to_array($provider->yieldUrls());
 
         self::assertSame([
-            ['articles/1/', '2024-01-01 12:00:00', '1'],
-            ['articles/2/', '2024-02-03 15:30:00', '2'],
-            ['articles/3/', '2024-03-04 00:00:00', '3'],
+            ['articles/1/', '2024-01-01 12:00:00', '1', null, null],
+            ['articles/2/', '2024-02-03 15:30:00', '2', null, null],
+            ['articles/3/', '2024-03-04 00:00:00', '3', null, null],
         ], $urls);
     }
 
@@ -274,7 +274,7 @@ final class SqlProviderTest extends TestCase
 
         $urls = iterator_to_array($provider->yieldUrls());
 
-        self::assertSame([['articles/2/', '2024-02-03 15:30:00', '2']], $urls);
+        self::assertSame([['articles/2/', '2024-02-03 15:30:00', '2', null, null]], $urls);
     }
 
     public function testChunksModeMissingCountOptionsThrows(): void

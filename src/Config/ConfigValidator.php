@@ -8,8 +8,8 @@ use Arris\SitemapGenerator\Exception\ConfigException;
 
 final class ConfigValidator
 {
-    private const SOURCES = [Section::SOURCE_SQL, Section::SOURCE_FILE, Section::SOURCE_ROOT];
-    private const CHANGEFREQS = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
+    private const SOURCES = [Section::SOURCE_SQL, Section::SOURCE_FILE, Section::SOURCE_CSV, Section::SOURCE_ROOT];
+    public const CHANGEFREQS = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
     private const DB_DRIVERS = ['mysql', 'pgsql', 'sqlite'];
     private const SQL_FETCH_MODES = ['auto', 'stream', 'chunks'];
     private const MAX_URLS_PER_FILE = 50000;
@@ -379,6 +379,7 @@ final class ConfigValidator
         match ($source) {
             Section::SOURCE_SQL => $this->validateSqlSection($name, $section, $databaseFetchMode, $driver),
             Section::SOURCE_FILE => $this->validateFileSection($name, $section),
+            Section::SOURCE_CSV => $this->validateCsvSection($name, $section),
             default => null,
         };
     }
@@ -438,6 +439,42 @@ final class ConfigValidator
     {
         if (!isset($section['filename']) || !is_string($section['filename']) || trim($section['filename']) === '') {
             throw new ConfigException("Section '{$name}': missing 'filename'");
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $section
+     */
+    private function validateCsvSection(string $name, array $section): void
+    {
+        $this->validateFileSection($name, $section);
+
+        if (isset($section['csv_delimeter'])) {
+            throw new ConfigException(
+                "Section '{$name}': unknown option 'csv_delimeter' (did you mean 'csv_delimiter'?)"
+            );
+        }
+
+        if (!isset($section['csv_data_id']) || !is_string($section['csv_data_id']) || trim($section['csv_data_id']) === '') {
+            throw new ConfigException("Section '{$name}': missing 'csv_data_id'");
+        }
+
+        foreach (['csv_data_lastmod', 'csv_data_changefreq', 'csv_data_priority'] as $key) {
+            if (isset($section[$key]) && !is_string($section[$key])) {
+                throw new ConfigException("Section '{$name}': '{$key}' must be a column name");
+            }
+        }
+
+        foreach (['csv_delimiter', 'csv_enclosure'] as $key) {
+            if (isset($section[$key]) && (!is_string($section[$key]) || strlen($section[$key]) !== 1)) {
+                throw new ConfigException("Section '{$name}': '{$key}' must be a single byte");
+            }
+        }
+
+        $delimiter = $section['csv_delimiter'] ?? ',';
+        $enclosure = $section['csv_enclosure'] ?? '"';
+        if ($delimiter === $enclosure) {
+            throw new ConfigException("Section '{$name}': CSV delimiter and enclosure must differ");
         }
     }
 

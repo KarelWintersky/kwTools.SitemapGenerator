@@ -123,4 +123,38 @@ YAML);
         $this->expectExceptionMessage('State file path is a directory');
         (new ConfigPreflight())->validate($config);
     }
+
+    public function testMissingCsvFileThrows(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeConfig($dir, <<<YAML
+  products:
+    source: 'csv'
+    filename: 'missing.csv'
+    csv_data_id: 'slug'
+    url_location: 'products/%s/'
+YAML);
+        $config = ConfigLoader::load($configPath);
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage('not found!');
+        (new ConfigPreflight())->validate($config);
+    }
+
+    public function testExistingCsvFilePasses(): void
+    {
+        $dir = $this->createTempDir();
+        file_put_contents($dir . '/products.csv', "slug\nalpha\n");
+        $configPath = $this->writeConfig($dir, <<<YAML
+  products:
+    source: 'csv'
+    filename: 'products.csv'
+    csv_data_id: 'slug'
+    url_location: 'products/%s/'
+YAML);
+        $config = ConfigLoader::load($configPath);
+
+        (new ConfigPreflight())->validate($config);
+        $this->addToAssertionCount(1);
+    }
 }

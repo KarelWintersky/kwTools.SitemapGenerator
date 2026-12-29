@@ -25,9 +25,9 @@ final class FileProviderTest extends TestCase
         $urls = iterator_to_array((new FileProvider($section, $dir))->yieldUrls());
 
         self::assertSame([
-            ['pages/alpha/', null, null],
-            ['pages/', null, null],
-            ['pages/beta/', null, null],
+            ['pages/alpha/', null, null, null, null],
+            ['pages/', null, null, null, null],
+            ['pages/beta/', null, null, null, null],
         ], $urls);
     }
 
@@ -45,7 +45,7 @@ final class FileProviderTest extends TestCase
 
         $urls = iterator_to_array((new FileProvider($section, $dir))->yieldUrls());
 
-        self::assertSame([['pages/alpha/', '2024-01-02', null]], $urls);
+        self::assertSame([['pages/alpha/', '2024-01-02', null, null, null]], $urls);
     }
 
     public function testMissingFileThrows(): void

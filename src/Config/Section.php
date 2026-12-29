@@ -8,16 +8,17 @@ final class Section
 {
     public const SOURCE_SQL = 'sql';
     public const SOURCE_FILE = 'file';
+    public const SOURCE_CSV = 'csv';
     public const SOURCE_ROOT = 'root';
 
     /**
      * @param string               $name       имя секции
      * @param bool                 $enabled    обрабатывать ли секцию
-     * @param string               $source     источник данных: sql | file | root
+     * @param string               $source     источник данных: sql | file | csv | root
      * @param string               $radical    корень имени файлов sitemap секции
      * @param string               $urlLocation sprintf-маска URL (без домена)
-     * @param float                $urlPriority приоритет ссылок секции
-     * @param string               $urlChangefreq частота обновления
+     * @param float|null           $urlPriority приоритет ссылок секции (null — не выводить для CSV)
+     * @param string|null          $urlChangefreq частота обновления (null — не выводить для CSV)
      * @param string               $lastmod    значение lastmod по умолчанию ('NOW()' => текущее время)
      * @param bool|null            $useGzip    перекрытие output.gzip
      * @param string|null          $sitemapsStorage перекрытие output.directory
@@ -39,8 +40,8 @@ final class Section
         public readonly string $source,
         public readonly string $radical,
         public readonly string $urlLocation,
-        public readonly float $urlPriority,
-        public readonly string $urlChangefreq,
+        public readonly ?float $urlPriority,
+        public readonly ?string $urlChangefreq,
         public readonly string $lastmod,
         public readonly ?bool $useGzip,
         public readonly ?string $sitemapsStorage,
@@ -65,14 +66,18 @@ final class Section
     {
         $siteHref = $raw['site_href'] ?? $raw['sitehref'] ?? null;
 
+        $isCsv = ($raw['source'] ?? null) === self::SOURCE_CSV;
+        $priority = $raw['url_priority'] ?? ($isCsv ? null : GlobalSettings::DEFAULT_PRIORITY);
+        $changefreq = $raw['url_changefreq'] ?? ($isCsv ? null : GlobalSettings::DEFAULT_CHANGEFREQ);
+
         return new self(
             name: $name,
             enabled: (bool)($raw['enabled'] ?? true),
             source: (string)($raw['source'] ?? ''),
             radical: (string)($raw['radical'] ?? $name),
             urlLocation: (string)($raw['url_location'] ?? ''),
-            urlPriority: (float)($raw['url_priority'] ?? GlobalSettings::DEFAULT_PRIORITY),
-            urlChangefreq: (string)($raw['url_changefreq'] ?? GlobalSettings::DEFAULT_CHANGEFREQ),
+            urlPriority: $priority !== null ? (float)$priority : null,
+            urlChangefreq: $changefreq !== null ? (string)$changefreq : null,
             lastmod: (string)($raw['lastmod'] ?? 'NOW()'),
             useGzip: isset($raw['use_gzip']) ? (bool)$raw['use_gzip'] : null,
             sitemapsStorage: isset($raw['sitemaps_storage']) ? (string)$raw['sitemaps_storage'] : null,

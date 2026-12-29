@@ -12,9 +12,11 @@ use Arris\SitemapGenerator\Database\ConnectionFactory;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
 use Arris\SitemapGenerator\Output\Messenger;
+use Arris\SitemapGenerator\Sitemap\Provider\CsvProvider;
 use Arris\SitemapGenerator\Sitemap\Provider\DataProviderInterface;
 use Arris\SitemapGenerator\Sitemap\Provider\FileProvider;
 use Arris\SitemapGenerator\Sitemap\Provider\RootProvider;
+use Arris\SitemapGenerator\Sitemap\Provider\SourceFile;
 use Arris\SitemapGenerator\Sitemap\Provider\SqlProvider;
 use Arris\SitemapGenerator\Sitemap\SitemapFileSaver;
 use Arris\SitemapGenerator\Sitemap\SitemapIndexWriter;
@@ -249,15 +251,15 @@ final class Generator
             ];
         }
 
-        if ($section->source === Section::SOURCE_FILE) {
-            $path = ConfigRules::resolveFileSourcePath($section, $this->config->configDir);
+        if ($section->source === Section::SOURCE_FILE || $section->source === Section::SOURCE_CSV) {
+            $path = SourceFile::resolvePath($section, $this->config->configDir);
             $exists = is_file($path);
             $mtime = $exists ? @filemtime($path) : false;
             $size = $exists ? @filesize($path) : false;
             $md5 = $exists ? @md5_file($path) : false;
 
             return [
-                'type' => 'file',
+                'type' => $section->source,
                 'path' => $path,
                 'mtime' => $mtime !== false ? $mtime : null,
                 'size' => $size !== false ? $size : null,
@@ -582,7 +584,7 @@ final class Generator
         if ($this->config->database === null) {
             throw new ConfigException(
                 "Config has SQL sections but 'database' section is missing. "
-                . 'Add [database] section or use file/root sources.'
+                . 'Add [database] section or use file/csv/root sources.'
             );
         }
 
@@ -621,7 +623,12 @@ final class Generator
             $location = (string)$urlData[0];
             $lastmod = $urlData[1] ?? null;
             $id = $urlData[2] ?? null;
-            $saver->push($location, $lastmod, $id);
+            $changefreq = $urlData[3] ?? null;
+            $priority = $urlData[4] ?? null;
+            if ($priority !== null) {
+                $priority = (float)$priority;
+            }
+            $saver->push($location, $lastmod, $id, $changefreq, $priority);
             $count++;
         }
 
@@ -662,6 +669,7 @@ final class Generator
                 limit: $this->effectiveLimit($section),
                 fetchMode: ConfigRules::effectiveSqlFetchMode($this->config, $section),
             ),
+            Section::SOURCE_CSV => new CsvProvider($section, $this->config->configDir),
             Section::SOURCE_FILE => new FileProvider($section, $this->config->configDir),
             Section::SOURCE_ROOT => new RootProvider(),
             default => throw new ConfigException(

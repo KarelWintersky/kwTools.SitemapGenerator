@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arris\SitemapGenerator\Config;
 
 use Arris\SitemapGenerator\Exception\ConfigException;
+use Arris\SitemapGenerator\Sitemap\Provider\SourceFile;
 
 final class ConfigPreflight
 {
@@ -45,8 +46,8 @@ final class ConfigPreflight
                 );
             }
 
-            if ($section->source === Section::SOURCE_FILE) {
-                $filename = ConfigRules::resolveFileSourcePath($section, $config->configDir);
+            if ($section->source === Section::SOURCE_FILE || $section->source === Section::SOURCE_CSV) {
+                $filename = SourceFile::resolvePath($section, $config->configDir);
 
                 if (!is_file($filename) || !is_readable($filename)) {
                     throw new ConfigException(

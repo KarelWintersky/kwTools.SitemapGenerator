@@ -113,6 +113,22 @@ sections:
     url_priority: '0.8'
     url_changefreq: 'hourly'
 
+  # --- данные из CSV-файла ---
+  products:
+    enabled: 1
+    source: 'csv'
+    radical: 'products'
+    filename: '$/data.products.csv'
+    csv_data_id: 'slug'
+    csv_data_lastmod: 'updated'
+    csv_data_changefreq: 'frequency'
+    csv_data_priority: 'weight'
+    csv_delimiter: ','
+    csv_enclosure: '"'
+    url_location: 'products/%s/'
+    url_priority: '0.5'
+    url_changefreq: 'weekly'
+
   # --- данные из текстового файла ---
   countries:
     enabled: 1

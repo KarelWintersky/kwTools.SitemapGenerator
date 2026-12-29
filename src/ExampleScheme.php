@@ -190,6 +190,23 @@ sections:
     url_changefreq: 'weekly'
     lastmod: 'NOW()'
 
+  # Пример CSV-секции (колонки ищутся по заголовку; delimiter только csv_delimiter)
+  products:
+    enabled: true
+    source: 'csv'
+    radical: 'products'
+    filename: '$/data/products.csv'
+    csv_data_id: 'slug'
+    csv_data_lastmod: 'updated'
+    csv_data_changefreq: 'frequency'
+    csv_data_priority: 'weight'
+    csv_delimiter: ','
+    csv_enclosure: '"'
+    url_location: 'products/%s/'
+    url_priority: 0.5
+    url_changefreq: 'weekly'
+    lastmod: 'NOW()'
+
   # Пример явной root-секции (обычно достаточно root_page выше):
   # root:
   #   enabled: true
