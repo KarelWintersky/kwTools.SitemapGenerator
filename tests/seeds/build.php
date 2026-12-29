@@ -257,7 +257,7 @@ function buildSitemapConfig(
     $config = [
         'global' => [
             'href' => 'http://example.test/',
-            'verbose' => false,
+            'verbose' => true,
             'logging' => false,
             'state_file' => $stateFile,
             'refresh_interval' => '24h',
@@ -266,7 +266,7 @@ function buildSitemapConfig(
         'output' => [
             'directory' => $outputDirectory,
             'public_href' => 'http://example.test/sitemaps/',
-            'index_file' => '$sitemap.xml',
+            'index_file' => '$/sitemap.xml',
             'filename_separator' => '-',
             'gzip' => false,
             'date_format' => 'iso8601',

@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.212.0 UNSTABLE
+Version 2.212.1 UNSTABLE
 
 # Установка
 
@@ -31,6 +31,7 @@ composer install
 composer lint      # проверка синтаксиса
 composer phpstan   # статический анализ
 composer test      # PHPUnit-тесты
+make test          # все тесты, кроме интеграционных (group=integration)
 ```
 
 CI (GitHub Actions) прогоняет линтер, PHPStan, тесты и сборку PHAR на PHP 8.2 и 8.4.
