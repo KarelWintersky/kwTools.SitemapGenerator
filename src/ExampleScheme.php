@@ -96,6 +96,9 @@ output:
   # 'iso8601' или любой формат date(), например 'Y-m-d'
   date_format: '{{DATE_FORMAT}}'
 
+  # Single-file режим: один <urlset> в output.index_file; требует gzip: false и без state/ротации
+  single_file: false
+
 limits:
   # Максимальное количество URL в одном файле sitemap (1..50000)
   urls_per_file: {{URLS_PER_FILE}}

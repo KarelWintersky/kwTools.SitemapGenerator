@@ -11,6 +11,7 @@ use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Database\ConnectionFactory;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
+use Arris\SitemapGenerator\Feature\SingleFileGenerator;
 use Arris\SitemapGenerator\Output\Messenger;
 use Arris\SitemapGenerator\Sitemap\Provider\CsvProvider;
 use Arris\SitemapGenerator\Sitemap\Provider\DataProviderInterface;
@@ -49,6 +50,16 @@ final class Generator
         $lock = $this->acquireLock();
 
         try {
+            if ($this->config->global->outputSingleFile) {
+                if ($this->sectionsFilter !== null || $this->forceSections !== null) {
+                    throw new SitemapGeneratorException(
+                        'output.single_file cannot be combined with --sections or --force-section'
+                    );
+                }
+                (new SingleFileGenerator($this->config, $this->messenger))->generate();
+                return;
+            }
+
             $startTime = microtime(true);
 
             $this->messenger->info("<strong>Generating sitemap</strong>");

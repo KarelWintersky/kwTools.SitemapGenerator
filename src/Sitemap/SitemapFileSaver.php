@@ -303,9 +303,7 @@ final class SitemapFileSaver
         }
 
         if ($priority !== null) {
-            // Тип xsd:decimal не допускает экспоненциальную запись.
-            $decimal = rtrim(rtrim(sprintf('%.14F', $priority), '0'), '.');
-            $w->writeElement('priority', $decimal);
+            $w->writeElement('priority', self::formatPriority($priority));
         }
 
         $w->endElement();
@@ -317,7 +315,13 @@ final class SitemapFileSaver
      * Кодирует недопустимые в URL символы (пробелы, кириллица и т.п.),
      * не трогая уже закодированные последовательности `%XX` и разделители URL.
      */
-    private static function encodeLocation(string $location): string
+    public static function formatPriority(float $priority): string
+    {
+        // Тип xsd:decimal не допускает экспоненциальную запись.
+        return rtrim(rtrim(sprintf('%.14F', $priority), '0'), '.');
+    }
+
+    public static function encodeLocation(string $location): string
     {
         $encoded = preg_replace_callback(
             '/[^A-Za-z0-9\-._~:\/?#\[\]@!$&\'()*+,;=%]/u',

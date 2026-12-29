@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.203.0
+Version 2.204.0
 
 # Установка
 
@@ -151,10 +151,24 @@ output:
   filename_separator: '-'                      # разделитель префикса и номера файла
   gzip: true                                   # сжимать в .xml.gz
   date_format: 'iso8601'                       # 'iso8601' (c) | любой формат date(), напр. 'Y-m-d'
+  single_file: false                           # см. «Single-file режим»
 ```
 
 - `output.use_gzip` поддерживается как легаси-фоллбэк для `output.gzip`, если `gzip` не задан; при наличии обоих побеждает `output.gzip`. В `--validate` выводится предупреждение о deprecated-ключе.
 - `index_file` с префиксом `$` сохраняется в `output.directory`.
+
+### Single-file режим (`output.single_file`)
+
+Опциональная надстройка для небольших сайтов: при `output.single_file: true` все включённые секции (в порядке конфига, включая `root_page`) сливаются в один `<urlset>`, который **атомарно пишется прямо в `output.index_file`**. Промежуточные файлы секций и `sitemapindex` не создаются; state не ведётся.
+
+Ограничения (проверяются валидатором):
+
+- `output.gzip: false` обязателен (с учётом legacy `output.use_gzip`);
+- нельзя `global.state_file` и `refresh_interval > 0` (глобально или в секции);
+- `--sections` и `--force-section` запрещены — всегда генерируются все включённые секции;
+- `limits.urls_per_file` и `limits.bytes_per_file` действуют суммарно на весь файл; при превышении — ошибка, старый `index_file` не изменяется, автосплита нет;
+- в секциях разрешён только whitelist ключей: `enabled`, `source`, `offset`, `limit`, `url_location`, `url_priority`, `url_changefreq`, `lastmod`, `sql_data_request`, `sql_data_id`, `sql_data_lastmod`, `sql_fetch_mode`, `sql_count_request`, `sql_count_value`, `filename`, `csv_data_id`, `csv_data_lastmod`, `csv_data_changefreq`, `csv_data_priority`, `csv_delimiter`, `csv_enclosure`, `sleep_between_sections`, `sleep_between_chunks`. Ключи вывода/именования (`radical`, `filename_mask`, `leading_zero`, `starting_suffix`, `sitemaps_storage`, `site_href`, `use_gzip`) и любые неизвестные ключи — ошибка валидации;
+- metadata URL'ов (`url_priority`/`url_changefreq`, CSV per-row значения, `priority: 0`) работают как в обычном режиме; при отсутствии значений теги не выводятся.
 
 ## Секция `limits`
 

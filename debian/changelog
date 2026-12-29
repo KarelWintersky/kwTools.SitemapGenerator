@@ -1,3 +1,13 @@
+kwsitemapgenerator (2.204.0) stable; urgency=medium
+
+  * [+] ограниченный режим output.single_file: один <urlset> атомарно пишется в output.index_file
+  * [+] SingleFileGenerator/SingleFileSaver/SingleFileConfigValidator в src/Feature
+  * [+] строгий whitelist ключей секций в single_file режиме; запрет gzip, state/ротации и --sections/--force-section
+  * [*] контроль limits.urls_per_file/bytes_per_file для единого файла без автосплита; старый index_file сохраняется при ошибке
+  * [*] --validate --verbose, --example, README, пример конфига и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 18:00:00 +0300
+
 kwsitemapgenerator (2.203.0) stable; urgency=medium
 
   * [+] источник данных csv (CsvProvider): колонки по заголовку, UTF-8 BOM, кастомные csv_delimiter/csv_enclosure

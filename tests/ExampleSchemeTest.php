@@ -36,7 +36,7 @@ final class ExampleSchemeTest extends TestCase
         self::assertStringContainsString('starting_suffix: 1', $yaml);
         self::assertStringContainsString('leading_zero: 0', $yaml);
         self::assertStringContainsString('refresh_interval: 0', $yaml);
-        foreach (['global:', 'output:', 'limits:', 'sleep:', 'database:', 'root_page:', 'sections:', 'filename_mask:', 'use_gzip', "articles_today:", "refresh_interval: '10m'", "source: 'csv'", 'csv_data_id:', 'csv_delimiter:'] as $needle) {
+        foreach (['global:', 'output:', 'limits:', 'sleep:', 'database:', 'root_page:', 'sections:', 'filename_mask:', 'use_gzip', "articles_today:", "refresh_interval: '10m'", "source: 'csv'", 'csv_data_id:', 'csv_delimiter:', 'single_file: false'] as $needle) {
             self::assertStringContainsString($needle, $yaml);
         }
     }

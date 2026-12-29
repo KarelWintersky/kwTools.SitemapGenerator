@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arris\SitemapGenerator\Config;
 
 use Arris\SitemapGenerator\Exception\ConfigException;
+use Arris\SitemapGenerator\Feature\SingleFileConfigValidator;
 
 final class ConfigValidator
 {
@@ -38,6 +39,10 @@ final class ConfigValidator
         $this->validateLimits($raw);
         $this->validateSleep($raw);
         $this->validateRootPage($raw);
+
+        if ((bool)($raw['output']['single_file'] ?? false)) {
+            SingleFileConfigValidator::validate($raw);
+        }
 
         if (isset($raw['database']) && !is_array($raw['database'])) {
             throw new ConfigException("'database' must be a mapping");
@@ -139,6 +144,10 @@ final class ConfigValidator
 
         if (isset($output['gzip'])) {
             $this->boolValue($output['gzip'], 'output.gzip');
+        }
+
+        if (isset($output['single_file'])) {
+            $this->boolValue($output['single_file'], 'output.single_file');
         }
 
         if (isset($output['use_gzip'])) {

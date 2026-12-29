@@ -229,10 +229,11 @@ final class Command
         CLIConsole::say('Index file: ' . $global->outputIndexFile);
         CLIConsole::say(
             sprintf(
-                'Output: filename_separator=%s gzip=%s date_format=%s',
+                'Output: filename_separator=%s gzip=%s date_format=%s single_file=%s',
                 $global->outputFilenameSeparator,
                 $global->outputGzip ? 'true' : 'false',
-                $global->outputDateFormat
+                $global->outputDateFormat,
+                $global->outputSingleFile ? 'true' : 'false'
             )
         );
         CLIConsole::say(

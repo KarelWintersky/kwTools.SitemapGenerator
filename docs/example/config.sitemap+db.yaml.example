@@ -46,6 +46,9 @@ output:
   # Формат даты: 'iso8601' (2004-12-23T18:00:15+00:00) или любой формат date() (например 'Y-m-d')
   date_format: 'iso8601'
 
+  # Single-file режим (один <urlset> в output.index_file; требует gzip: false и без state/ротации)
+  # single_file: false
+
 # [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Лимиты файлов sitemap
 limits:
   urls_per_file: 50000     # максимум URL в одном файле (1..50000)

@@ -23,6 +23,7 @@ final class GlobalSettings
     public const DEFAULT_LOGGING = false;
     public const DEFAULT_GZIP = true;
     public const DEFAULT_SLEEP = 0;
+    public const DEFAULT_SINGLE_FILE = false;
 
     public function __construct(
         public readonly string $href,
@@ -36,6 +37,7 @@ final class GlobalSettings
         public readonly string $outputIndexFile,
         public readonly string $outputFilenameSeparator,
         public readonly bool $outputGzip,
+        public readonly bool $outputSingleFile,
         public readonly string $outputDateFormat,
         public readonly int $urlsPerFile,
         public readonly int $bytesPerFile,
@@ -103,6 +105,7 @@ final class GlobalSettings
             outputIndexFile: (string)($output['index_file'] ?? ''),
             outputFilenameSeparator: (string)($output['filename_separator'] ?? self::DEFAULT_SEPARATOR),
             outputGzip: $gzip,
+            outputSingleFile: (bool)($output['single_file'] ?? self::DEFAULT_SINGLE_FILE),
             outputDateFormat: (string)($output['date_format'] ?? self::DEFAULT_DATE_FORMAT),
             urlsPerFile: (int)($limits['urls_per_file'] ?? self::DEFAULT_URLS_PER_FILE),
             bytesPerFile: $bytesPerFile,
