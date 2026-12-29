@@ -17,8 +17,6 @@ final class ExampleScheme
             '{{VERBOSE}}' => self::bool(GlobalSettings::DEFAULT_VERBOSE),
             '{{LOGGING}}' => self::bool(GlobalSettings::DEFAULT_LOGGING),
             '{{SUFFIX_WIDTH}}' => (string)GlobalSettings::DEFAULT_SUFFIX_WIDTH,
-            '{{OFFSET}}' => (string)GlobalSettings::DEFAULT_OFFSET,
-            '{{LIMIT}}' => (string)GlobalSettings::DEFAULT_LIMIT,
             '{{STARTING_SUFFIX}}' => (string)GlobalSettings::DEFAULT_STARTING_SUFFIX,
             '{{REFRESH_INTERVAL}}' => (string)GlobalSettings::DEFAULT_REFRESH_INTERVAL,
             '{{TRANSACTIONAL}}' => GlobalSettings::DEFAULT_TRANSACTIONAL,
@@ -71,8 +69,6 @@ global:
 
   # Значения по умолчанию для секций (секция может переопределить):
   suffix_width: {{SUFFIX_WIDTH}}        # ширина номера файла: общее число цифр (0..10)
-  offset: {{OFFSET}}                    # SQL OFFSET по умолчанию для секций
-  limit: {{LIMIT}}                      # максимум строк на секцию (0 = без ограничения)
   starting_suffix: {{STARTING_SUFFIX}}  # первый номер файла секции
   refresh_interval: {{REFRESH_INTERVAL}} # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
 
@@ -159,9 +155,7 @@ sections:
       changefreq: '{{CHANGEFREQ}}'
     sql:
       fetch_mode: 'auto'
-      offset: 0
-      limit: 0
-      # ORDER BY обязателен; LIMIT добавляется автоматически
+      # ORDER BY обязателен; LIMIT добавляется автоматически (только для chunks)
       data_request: 'SELECT id, cdate FROM articles ORDER BY id'
       data_id: 'id'
       data_lastmod: 'cdate'   # или 'NOW()'
@@ -184,8 +178,6 @@ sections:
       changefreq: 'hourly'
     sql:
       fetch_mode: 'auto'
-      offset: 0
-      limit: 1000
       data_request: 'SELECT id, cdate FROM articles WHERE actual = 1 ORDER BY id'
       data_id: 'id'
       data_lastmod: 'cdate'

@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.211.0 UNSTABLE
+Version 2.212.0 UNSTABLE
 
 # Установка
 
@@ -47,7 +47,7 @@ make test_seeds     # запускает интеграционные тесты
 make clean_seeds    # удаляет .seeds/ и дропает созданные таблицы articles в тестовых БД
 ```
 
-`make_seeds` генерирует данные батчами через PDO с выводом прогресса (каждые 5%), а также временные sitemap-конфиги `.seeds/<driver>/config.yaml` с секциями для проверки `auto`/`stream`/`chunks`, `offset/limit`, state и `transactional: full`. Без `.seeds/manifest.json` интеграционные тесты пропускаются; обычный `composer test` остаётся зелёным. `make_seed.yaml` и `.seeds/` не коммитятся.
+`make_seeds` генерирует данные батчами через PDO с выводом прогресса (каждые 5%), а также временные sitemap-конфиги `.seeds/<driver>/config.yaml` с секциями для проверки `auto`/`stream`/`chunks`, state и `transactional: full`. Без `.seeds/manifest.json` интеграционные тесты пропускаются; обычный `composer test` остаётся зелёным. `make_seed.yaml` и `.seeds/` не коммитятся.
 
 ## Из DEB-пакета
 
@@ -133,7 +133,7 @@ FLUSH PRIVILEGES;
 
 - `[___GLOBAL_SETTINGS___]`: `sitehref` → `href`; `logging` → `verbose` (по умолчанию `true`, как раньше); `sitemaps_storage`/`sitemaps_href`/`sitemaps_mainindex`/`sitemaps_filename_separator`/`use_gzip`/`date_format_type` → `output.*` (`date_format_type`: `iso8601` → `iso8601`, иначе `Y-m-d`); `limit_urls`/`limit_bytes` → `limits.*` (дефолты `50000` и `50000000`); `sleep_between_sections`/`sleep_between_chunks` → `sleep.*`; `include_root_page` → `root_page`; `db_section_suffix` определяет секцию БД;
 - `[___GLOBAL_SETTINGS:<suffix>___]` (по умолчанию `DATABASE`) → `database`; ключи `driver/hostname/port/username/password/database/charset/charset_collate` не переименовываются;
-- остальные секции адаптер преобразует в актуальную вложенную схему: `url_*` → `url.*`, `sql_*`/`offset`/`limit` → `sql.*`, `filename` → `file.path`/`csv.path`, `csv_data_*`/`csv_delimiter`/`csv_enclosure` → `csv.*`, `sleep_between_*` → `sleep.*`; `lastmod` остаётся на уровне секции;
+- остальные секции адаптер преобразует в актуальную вложенную схему: `url_*` → `url.*`, `sql_*` → `sql.*`, `filename` → `file.path`/`csv.path`, `csv_data_*`/`csv_delimiter`/`csv_enclosure` → `csv.*`, `sleep_between_*` → `sleep.*`; `lastmod` остаётся на уровне секции;
 - для всех SQL-секций legacy INI принудительно выставляется `sql.fetch_mode: stream`; `ORDER BY` в `sql.data_request` не обязателен (валидатор выдаст предупреждение о не гарантированном порядке), `sql.count_request`/`sql.count_value` из старых INI игнорируются в stream.
 
 Возможности текущих версий (2.200+: `refresh_interval`, `filename_mask`, `output.use_gzip`, `--example` и т.д.) документированы для YAML; legacy INI предназначен для существующих конфигураций 2.3.x.
@@ -148,8 +148,6 @@ global:
   log_file: '/var/log/sitemapgenerator.log'   # обязателен, если logging: true
   state_file: '$/.sitemap-state.json'         # '$' = каталог конфига (не output.directory); если не указан: <имя_конфига>.state.json
   suffix_width: 0                             # ширина номера файла: общее число цифр (0..10)
-  offset: 0                                   # SQL OFFSET по умолчанию
-  limit: 0                                    # максимум строк на секцию (0 = без ограничения)
   starting_suffix: 1                          # первый номер файла секции
   refresh_interval: 0                         # период ротации; секунды или 10m/24h/7d/1w
   transactional: 'none'                       # none|partial|full (false = none, true = full)
@@ -187,7 +185,7 @@ output:
 - нельзя `global.state_file` и `refresh_interval > 0` (глобально или в секции);
 - `--sections` и `--force-section` запрещены — всегда генерируются все включённые секции;
 - `limits.urls_per_file` и `limits.bytes_per_file` действуют суммарно на весь файл; при превышении — ошибка, старый `index_file` не изменяется, автосплита нет;
-- в секциях разрешён только whitelist: top-level `enabled`, `source`, `lastmod`, `url`, `sql`, `csv`, `file`, `sleep`; в `url` — `location/priority/changefreq`, в `sql` — `fetch_mode/offset/limit/count_request/count_value/data_request/data_id/data_lastmod`, в `csv` — `path/data_id/data_lastmod/data_changefreq/data_priority/delimiter/enclosure`, в `file` — `path`, в `sleep` — `between_sections/between_chunks`. Ключи вывода/именования (`radical`, `filename_mask`, `suffix_width`, `starting_suffix`, `sitemaps_storage`, `site_href`, `use_gzip`), старые плоские ключи и любые неизвестные ключи — ошибка валидации;
+- в секциях разрешён только whitelist: top-level `enabled`, `source`, `lastmod`, `url`, `sql`, `csv`, `file`, `sleep`; в `url` — `location/priority/changefreq`, в `sql` — `fetch_mode/count_request/count_value/data_request/data_id/data_lastmod`, в `csv` — `path/data_id/data_lastmod/data_changefreq/data_priority/delimiter/enclosure`, в `file` — `path`, в `sleep` — `between_sections/between_chunks`. Ключи вывода/именования (`radical`, `filename_mask`, `suffix_width`, `starting_suffix`, `sitemaps_storage`, `site_href`, `use_gzip`), старые плоские ключи и любые неизвестные ключи — ошибка валидации;
 - metadata URL'ов (`url.priority`/`url.changefreq`, CSV per-row значения, `priority: 0`) работают как в обычном режиме; при отсутствии значений теги не выводятся.
 
 ## Секция `limits`
@@ -261,9 +259,7 @@ sections:
     lastmod: 'NOW()'
     sql:
       fetch_mode: 'auto'        # перекрывает database.sql_fetch_mode
-      offset: 0
-      limit: 0
-      data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'  # ORDER BY обязателен для chunks; в stream рекомендуется (без него — предупреждение); LIMIT добавляется автоматически
+      data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'  # ORDER BY обязателен для chunks; в stream рекомендуется (без него — предупреждение); LIMIT добавляется автоматически (только для chunks)
       data_id: 'id'
       data_lastmod: 'lastmod'   # или 'NOW()' — текущее время
     url:
@@ -349,12 +345,12 @@ sections:
 Блоки секции (иерархическая схема 2.206.0):
 
 - `url`: `location` (sprintf-маска), `priority` (0..1), `changefreq` (`always..never`);
-- `sql`: `fetch_mode` (`auto|stream|chunks`), `offset`, `limit`, `count_request`, `count_value`, `data_request`, `data_id`, `data_lastmod`;
+- `sql`: `fetch_mode` (`auto|stream|chunks`), `count_request`, `count_value`, `data_request`, `data_id`, `data_lastmod`;
 - `csv`: `path`, `data_id`, `data_lastmod`, `data_changefreq`, `data_priority`, `delimiter`, `enclosure`;
 - `file`: `path`;
 - `sleep`: `between_sections`, `between_chunks`.
 
-Старые плоские ключи секций (`url_*`, `sql_*`, `csv_data_*`, `csv_delimiter`, `csv_enclosure`, `filename`, `sleep_between_*`, секционные `offset`/`limit`/`sql_fetch_mode`) — **жёсткая ошибка** с подсказкой нового пути. Неизвестные ключи верхнего уровня секции и внутри блоков выводятся как warning в `--validate` и игнорируются; в `3.0.0` станут ошибкой.
+Старые плоские ключи секций (`url_*`, `sql_*`, `csv_data_*`, `csv_delimiter`, `csv_enclosure`, `filename`, `sleep_between_*`, секционный `sql_fetch_mode`) — **жёсткая ошибка** с подсказкой нового пути. Неизвестные ключи верхнего уровня секции и внутри блоков выводятся как warning в `--validate` и игнорируются; в `3.0.0` станут ошибкой.
 
 # Инкрементальная генерация и ротация секций
 
@@ -404,8 +400,6 @@ sections:
     starting_suffix: 0
     refresh_interval: '24h'
     sql:
-      offset: 0
-      limit: 20000
       data_request: "SELECT id, cdate FROM articles WHERE date_add < CURDATE() ORDER BY id"
       data_id: 'id'
       data_lastmod: 'cdate'
@@ -418,8 +412,6 @@ sections:
     starting_suffix: 0
     refresh_interval: '10m'
     sql:
-      offset: 0
-      limit: 1000
       data_request: "SELECT id, cdate FROM articles WHERE date_add >= CURDATE() ORDER BY id"
       data_id: 'id'
       data_lastmod: 'cdate'
@@ -430,7 +422,7 @@ sections:
 State-файл (JSON, атомарная запись, версия 2) хранит:
 
 - на верхнем уровне — идентификацию БД без пароля (`driver/hostname/port/database/username`);
-- по секции — `status`, `generated_at`, `next_run_at`, `config_hash`, `query_fingerprint`, `source` (SQL-запросы/параметры либо метаданные file-источника: путь, `mtime`, `size`, `md5`), `urls_total`, `offset/limit/starting_suffix`;
+- по секции — `status`, `generated_at`, `next_run_at`, `config_hash`, `query_fingerprint`, `source` (SQL-запросы/параметры либо метаданные file-источника: путь, `mtime`, `size`, `md5`), `urls_total`, `starting_suffix`;
 - `files[]` — по каждому файлу `name`, `urls`, `id_first`, `id_last`, `ids_md5` (`md5(implode(',', $ids))`).
 
 `sitemap.xml` собирается из state по всем включённым секциям в порядке конфига. Изменение `file`-источника или конфига секции перегенерирует её вне зависимости от TTL. State версии 1 при обновлении до 2.200.0 считается несовместимым: секции перегенерируются, ошибки нет.

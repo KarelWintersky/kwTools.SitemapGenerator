@@ -19,8 +19,6 @@ global:
 
   # Значения по умолчанию для секций:
   suffix_width: 0          # ширина номера файла: общее число цифр (0 = без паддинга)
-  offset: 0                # SQL OFFSET
-  limit: 0                 # максимум строк на секцию (0 = без ограничения)
   starting_suffix: 1       # первый номер файла секции
   refresh_interval: 0      # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
 
@@ -94,9 +92,7 @@ sections:
       changefreq: 'daily'
     sql:
       fetch_mode: 'auto'
-      offset: 0
-      limit: 20000
-      # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически
+      # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически (только для chunks)
       data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'
       data_id: 'id'
       data_lastmod: 'lastmod'   # или 'NOW()' - использовать текущее время
@@ -116,8 +112,6 @@ sections:
       changefreq: 'hourly'
     sql:
       fetch_mode: 'auto'
-      offset: 0
-      limit: 1000
       data_request: "SELECT id, lastmod FROM articles WHERE date_add >= CURDATE() ORDER BY id"
       data_id: 'id'
       data_lastmod: 'lastmod'

@@ -18,7 +18,7 @@ final class ConfigValidator
 
     private const GLOBAL_KEYS = [
         'href', 'verbose', 'logging', 'log_file', 'state_file', 'suffix_width',
-        'offset', 'limit', 'starting_suffix', 'refresh_interval', 'transactional',
+        'starting_suffix', 'refresh_interval', 'transactional',
     ];
 
     private const GLOBAL_LEGACY_KEYS = [
@@ -67,8 +67,6 @@ final class ConfigValidator
         'sql_data_id' => 'sql.data_id',
         'sql_data_lastmod' => 'sql.data_lastmod',
         'sql_fetch_mode' => 'sql.fetch_mode',
-        'offset' => 'sql.offset',
-        'limit' => 'sql.limit',
         'csv_data_id' => 'csv.data_id',
         'csv_data_lastmod' => 'csv.data_lastmod',
         'csv_data_changefreq' => 'csv.data_changefreq',
@@ -369,7 +367,7 @@ final class ConfigValidator
             }
         }
 
-        foreach (['offset', 'limit', 'starting_suffix'] as $key) {
+        foreach (['starting_suffix'] as $key) {
             if (isset($values[$key])) {
                 $value = $this->intValue($values[$key], "{$scope}.{$key}");
                 if ($value < 0) {
@@ -571,21 +569,12 @@ final class ConfigValidator
         /** @var array<string, mixed> $sql */
         $sql = $section['sql'];
         $this->warnUnknownBlockKeys($name, 'sql', $sql, [
-            'fetch_mode', 'offset', 'limit', 'count_request', 'count_value',
+            'fetch_mode', 'count_request', 'count_value',
             'data_request', 'data_id', 'data_lastmod',
         ]);
 
         if (isset($sql['fetch_mode'])) {
             $this->validateSqlFetchMode($sql['fetch_mode'], "Section '{$name}'.sql.fetch_mode");
-        }
-
-        foreach (['offset', 'limit'] as $key) {
-            if (isset($sql[$key])) {
-                $value = $this->intValue($sql[$key], "Section '{$name}'.sql.{$key}");
-                if ($value < 0) {
-                    throw new ConfigException("Section '{$name}': 'sql.{$key}' must be >= 0, got {$value}");
-                }
-            }
         }
 
         foreach (['data_request', 'data_id', 'data_lastmod'] as $key) {

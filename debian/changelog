@@ -1,3 +1,11 @@
+kwsitemapgenerator (2.212.0) unstable; urgency=medium
+
+  * [*] удалены global.offset/limit и переопределения sql.offset/limit: генератор всегда читает все строки SQL-секции, размер файлов ограничивается только limits.urls_per_file/bytes_per_file
+  * [*] удалены из GlobalSettings, SqlSettings, SqlProvider, SectionState, ConfigValidator, INI-адаптера, SingleFile-валидатора, --validate, --example, README и примеров конфигов
+  * [*] tests/seeds/build.php: тестовые конфиги без offset/limit, дефолтные limits 50000/50m; обновлён интеграционный тест
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Wed, 30 Dec 2026 03:00:00 +0300
+
 kwsitemapgenerator (2.211.0) unstable; urgency=medium
 
   * [*] добавлен генератор тестовых БД tests/seeds/build.php (MySQL/PgSQL/SQLite, батчи через PDO, прогресс вставки)

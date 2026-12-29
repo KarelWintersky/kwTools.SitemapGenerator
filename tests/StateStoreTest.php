@@ -42,8 +42,6 @@ final class StateStoreTest extends TestCase
                         'ids_md5' => md5('seed'),
                     ]],
                     urlsTotal: 50000,
-                    offset: 10,
-                    limit: 100,
                     startingSuffix: 0,
                 ),
             ],
@@ -68,8 +66,6 @@ final class StateStoreTest extends TestCase
         self::assertSame('50000', $pages->files[0]['id_last']);
         self::assertSame(md5('seed'), $pages->files[0]['ids_md5']);
         self::assertSame(50000, $pages->urlsTotal);
-        self::assertSame(10, $pages->offset);
-        self::assertSame(100, $pages->limit);
         self::assertSame(0, $pages->startingSuffix);
         self::assertSame('mysql', $loaded->database['driver'] ?? null);
         self::assertSame('3306', $loaded->database['port'] ?? null);

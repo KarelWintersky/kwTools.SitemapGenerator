@@ -19,8 +19,6 @@ final class GlobalSettings
     public const DEFAULT_DATE_FORMAT = 'iso8601';
     public const DATE_FORMAT_ISO8601 = 'iso8601';
     public const DEFAULT_SUFFIX_WIDTH = 0;
-    public const DEFAULT_OFFSET = 0;
-    public const DEFAULT_LIMIT = 0;
     public const DEFAULT_STARTING_SUFFIX = 1;
     public const DEFAULT_REFRESH_INTERVAL = 0;
     public const DEFAULT_ROOT_PAGE_PREFIX = 'root';
@@ -44,8 +42,6 @@ final class GlobalSettings
         public readonly SleepSettings $sleep,
         public readonly RootPageSettings $rootPage,
         public readonly int $suffixWidth,
-        public readonly int $offset,
-        public readonly int $limit,
         public readonly int $startingSuffix,
         public readonly int $refreshInterval,
         public readonly string $transactional = self::DEFAULT_TRANSACTIONAL,
@@ -97,8 +93,6 @@ final class GlobalSettings
             sleep: SleepSettings::fromGlobalArray($sleep),
             rootPage: RootPageSettings::fromArray($rootPage),
             suffixWidth: (int)($global['suffix_width'] ?? self::DEFAULT_SUFFIX_WIDTH),
-            offset: (int)($global['offset'] ?? self::DEFAULT_OFFSET),
-            limit: (int)($global['limit'] ?? self::DEFAULT_LIMIT),
             startingSuffix: (int)($global['starting_suffix'] ?? self::DEFAULT_STARTING_SUFFIX),
             refreshInterval: $refreshInterval,
             transactional: (string)$transactional,

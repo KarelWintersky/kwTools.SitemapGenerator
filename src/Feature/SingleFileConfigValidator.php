@@ -22,7 +22,7 @@ final class SingleFileConfigValidator
 
     private const ALLOWED_BLOCK_KEYS = [
         'url' => ['location', 'priority', 'changefreq'],
-        'sql' => ['fetch_mode', 'offset', 'limit', 'count_request', 'count_value', 'data_request', 'data_id', 'data_lastmod'],
+        'sql' => ['fetch_mode', 'count_request', 'count_value', 'data_request', 'data_id', 'data_lastmod'],
         'csv' => ['path', 'data_id', 'data_lastmod', 'data_changefreq', 'data_priority', 'delimiter', 'enclosure'],
         'file' => ['path'],
         'sleep' => ['between_sections', 'between_chunks'],
@@ -38,8 +38,6 @@ final class SingleFileConfigValidator
         'sql_data_id' => 'sql.data_id',
         'sql_data_lastmod' => 'sql.data_lastmod',
         'sql_fetch_mode' => 'sql.fetch_mode',
-        'offset' => 'sql.offset',
-        'limit' => 'sql.limit',
         'csv_data_id' => 'csv.data_id',
         'csv_data_lastmod' => 'csv.data_lastmod',
         'csv_data_changefreq' => 'csv.data_changefreq',

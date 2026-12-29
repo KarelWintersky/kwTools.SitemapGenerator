@@ -144,8 +144,6 @@ final class ConfigValidatorTest extends TestCase
         self::assertSame(0, $global->sleep->betweenSections);
         self::assertSame(0, $global->sleep->betweenChunks);
         self::assertSame(0, $global->suffixWidth);
-        self::assertSame(0, $global->offset);
-        self::assertSame(0, $global->limit);
         self::assertSame(1, $global->startingSuffix);
         self::assertSame(0, $global->refreshInterval);
         self::assertFalse($global->rootPage->enabled);
@@ -163,8 +161,6 @@ final class ConfigValidatorTest extends TestCase
                     'verbose' => true,
                     'logging' => true,
                     'log_file' => '/tmp/sitemap.log',
-                    'offset' => 5,
-                    'limit' => 500,
                     'suffix_width' => 2,
                     'starting_suffix' => 1,
                     'refresh_interval' => '10m',
@@ -207,8 +203,6 @@ final class ConfigValidatorTest extends TestCase
         self::assertSame(2 * 1024 * 1024, $global->limits->bytesPerFile);
         self::assertSame(100, $global->sleep->betweenSections);
         self::assertSame(200, $global->sleep->betweenChunks);
-        self::assertSame(5, $global->offset);
-        self::assertSame(500, $global->limit);
         self::assertSame(2, $global->suffixWidth);
         self::assertSame(600, $global->refreshInterval);
         self::assertTrue($global->rootPage->enabled);
@@ -324,13 +318,6 @@ final class ConfigValidatorTest extends TestCase
                     return $c;
                 },
                 "Option 'output.gzip' must be a boolean",
-            ],
-            'negative global offset' => [
-                static function (array $c): array {
-                    $c['global']['offset'] = -1;
-                    return $c;
-                },
-                "Option 'global.offset' must be >= 0",
             ],
             'invalid global refresh interval' => [
                 static function (array $c): array {
@@ -762,7 +749,6 @@ final class ConfigValidatorTest extends TestCase
             [$this->baseConfig(['filename' => 'pages.txt']), "use 'file.path'"],
             [$this->csvConfig(['filename' => 'products.csv']), "use 'csv.path'"],
             [$this->baseConfig(['sleep_between_chunks' => 10]), "use 'sleep.between_chunks'"],
-            [$this->baseConfig(['offset' => 5]), "use 'sql.offset'"],
         ];
 
         foreach ($cases as [$config, $expected]) {

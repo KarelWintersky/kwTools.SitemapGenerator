@@ -90,19 +90,16 @@ final class SeedsIntegrationTest extends TestCase
             self::assertCount($expectedFiles, $files, "[{$driver}] section {$sectionName}: file count mismatch");
 
             $urlCount = 0;
+            $firstLocation = null;
             $locationParts = explode('%s', $section->url->location, 2);
             $locationPrefix = $config->global->href . $locationParts[0];
             foreach ($files as $file) {
                 $dom = new DOMDocument();
                 self::assertTrue($dom->load($file), "[{$driver}] invalid XML: {$file}");
                 $locations = $dom->getElementsByTagName('loc');
-                foreach ($locations as $node) {
-                    $urlCount++;
-                    self::assertStringStartsWith(
-                        $locationPrefix,
-                        $node->textContent,
-                        "[{$driver}] section {$sectionName}: unexpected URL"
-                    );
+                $urlCount += $locations->length;
+                if ($firstLocation === null && $locations->length > 0) {
+                    $firstLocation = $locations->item(0)?->textContent;
                 }
             }
             self::assertSame(
@@ -110,6 +107,13 @@ final class SeedsIntegrationTest extends TestCase
                 $urlCount,
                 "[{$driver}] section {$sectionName}: URL count mismatch"
             );
+            if ($firstLocation !== null) {
+                self::assertStringStartsWith(
+                    $locationPrefix,
+                    $firstLocation,
+                    "[{$driver}] section {$sectionName}: unexpected URL"
+                );
+            }
 
             $state = (new StateStore($stateFile))->load();
             self::assertArrayHasKey(

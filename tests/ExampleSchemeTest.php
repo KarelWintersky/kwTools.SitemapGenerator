@@ -58,8 +58,6 @@ final class ExampleSchemeTest extends TestCase
         self::assertSame(50000, $global->limits->urlsPerFile);
         self::assertSame(52428800, $global->limits->bytesPerFile);
         self::assertSame(0, $global->suffixWidth);
-        self::assertSame(0, $global->offset);
-        self::assertSame(0, $global->limit);
         self::assertSame(1, $global->startingSuffix);
         self::assertSame(0, $global->refreshInterval);
         self::assertSame('none', $global->transactional);

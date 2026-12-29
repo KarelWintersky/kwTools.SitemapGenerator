@@ -132,8 +132,6 @@ final class Generator
                                 source: $sourceInfo,
                                 files: $files,
                                 urlsTotal: $urlsTotal,
-                                offset: $this->effectiveOffset($section),
-                                limit: $this->effectiveLimit($section),
                                 startingSuffix: $this->effectiveStartingSuffix($section),
                                 error: null,
                                 lastErrorAt: $oldState?->lastErrorAt,
@@ -175,8 +173,6 @@ final class Generator
                                 source: $oldState !== null ? $oldState->source : [],
                                 files: $oldState !== null ? $oldState->files : [],
                                 urlsTotal: $oldState !== null ? $oldState->urlsTotal : 0,
-                                offset: $oldState?->offset,
-                                limit: $oldState?->limit,
                                 startingSuffix: $oldState?->startingSuffix,
                                 error: $e->getMessage(),
                                 lastErrorAt: $nowIso,
@@ -281,22 +277,6 @@ final class Generator
         return $mainindex;
     }
 
-    private function effectiveOffset(Section $section): int
-    {
-        if ($section->sql !== null && $section->sql->offset !== null) {
-            return $section->sql->offset;
-        }
-        return $this->config->global->offset;
-    }
-
-    private function effectiveLimit(Section $section): int
-    {
-        if ($section->sql !== null && $section->sql->limit !== null) {
-            return $section->sql->limit;
-        }
-        return $this->config->global->limit;
-    }
-
     private function effectiveStartingSuffix(Section $section): int
     {
         return $section->startingSuffix ?? $this->config->global->startingSuffix;
@@ -322,8 +302,6 @@ final class Generator
                 'count_value' => $sql !== null ? $sql->countValue : null,
                 'data_id' => $sql !== null ? $sql->dataId : '',
                 'data_lastmod' => $sql !== null ? $sql->dataLastmod : '',
-                'offset' => $this->effectiveOffset($section),
-                'limit' => $this->effectiveLimit($section),
             ];
         }
 
@@ -375,8 +353,6 @@ final class Generator
             'use_gzip' => $section->useGzip ?? $global->output->gzip,
             'filename_mask' => $section->filenameMask,
             'suffix_width' => $section->suffixWidth ?? $global->suffixWidth,
-            'offset' => $this->effectiveOffset($section),
-            'limit' => $this->effectiveLimit($section),
             'starting_suffix' => $this->effectiveStartingSuffix($section),
             'urls_per_file' => $global->limits->urlsPerFile,
             'bytes_per_file' => $global->limits->bytesPerFile,
@@ -767,8 +743,6 @@ final class Generator
                     ? $section->sleep->betweenChunks
                     : $globalSleepChunks,
                 messenger: $this->messenger,
-                offset: $this->effectiveOffset($section),
-                limit: $this->effectiveLimit($section),
                 fetchMode: ConfigRules::effectiveSqlFetchMode($this->config, $section),
             ),
             Section::SOURCE_CSV => new CsvProvider($section, $this->config->configDir),

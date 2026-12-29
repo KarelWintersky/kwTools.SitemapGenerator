@@ -54,8 +54,6 @@ sections:
       changefreq: 'daily'
     sql:
       fetch_mode: 'auto'
-      offset: 0
-      limit: 0
       data_request: 'SELECT id, cdate FROM articles ORDER BY id'
       data_id: 'id'
       data_lastmod: 'cdate'

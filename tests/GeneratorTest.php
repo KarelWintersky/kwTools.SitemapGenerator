@@ -202,8 +202,6 @@ YAML;
             source: $old->source,
             files: $old->files,
             urlsTotal: $old->urlsTotal,
-            offset: $old->offset,
-            limit: $old->limit,
             startingSuffix: $old->startingSuffix,
         );
         $stateStore->save(new State($sections, $state->database));

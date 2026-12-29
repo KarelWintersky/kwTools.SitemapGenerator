@@ -24,8 +24,6 @@ final class SectionState
         public readonly array $source,
         public readonly array $files,
         public readonly int $urlsTotal,
-        public readonly ?int $offset = null,
-        public readonly ?int $limit = null,
         public readonly ?int $startingSuffix = null,
         public readonly ?string $error = null,
         public readonly ?string $lastErrorAt = null,
@@ -83,8 +81,6 @@ final class SectionState
             source: $source,
             files: $files,
             urlsTotal: isset($raw['urls_total']) && is_numeric($raw['urls_total']) ? (int)$raw['urls_total'] : 0,
-            offset: isset($raw['offset']) && is_numeric($raw['offset']) ? (int)$raw['offset'] : null,
-            limit: isset($raw['limit']) && is_numeric($raw['limit']) ? (int)$raw['limit'] : null,
             startingSuffix: isset($raw['starting_suffix']) && is_numeric($raw['starting_suffix'])
                 ? (int)$raw['starting_suffix']
                 : null,
@@ -108,8 +104,6 @@ final class SectionState
             'source' => $this->source,
             'files' => $this->files,
             'urls_total' => $this->urlsTotal,
-            'offset' => $this->offset,
-            'limit' => $this->limit,
             'starting_suffix' => $this->startingSuffix,
             'error' => $this->error,
             'last_error_at' => $this->lastErrorAt,

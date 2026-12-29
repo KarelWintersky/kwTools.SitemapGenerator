@@ -76,8 +76,6 @@ final class SingleFileConfigValidatorTest extends TestCase
                 'source' => 'sql',
                 'sql' => [
                     'fetch_mode' => 'stream',
-                    'offset' => 0,
-                    'limit' => 0,
                     'count_request' => 'SELECT COUNT(*) AS cnt FROM t',
                     'count_value' => 'cnt',
                     'data_request' => 'SELECT id FROM t ORDER BY id',

@@ -272,7 +272,7 @@ function buildSitemapConfig(
             'date_format' => 'iso8601',
         ],
         'limits' => [
-            'urls_per_file' => min(1000, $count),
+            'urls_per_file' => 50000,
             'bytes_per_file' => '50m',
         ],
         'database' => $database,
@@ -282,7 +282,6 @@ function buildSitemapConfig(
                 'radical' => 'articles_all',
                 'url' => ['location' => 'articles/all/%s/'],
                 'sql' => [
-                    'limit' => min(3000, $count),
                     'count_request' => 'SELECT COUNT(id) AS cnt FROM articles WHERE actual = 1',
                     'count_value' => 'cnt',
                     'data_request' => 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id',
@@ -296,8 +295,6 @@ function buildSitemapConfig(
                 'url' => ['location' => 'articles/visible/%s/'],
                 'sql' => [
                     'fetch_mode' => 'chunks',
-                    'offset' => min(100, max(0, $count - 1)),
-                    'limit' => min(250, $count),
                     'count_request' => 'SELECT COUNT(id) AS cnt FROM articles WHERE s_hidden = 0 AND s_draft = 0',
                     'count_value' => 'cnt',
                     'data_request' => 'SELECT id, lastmod FROM articles WHERE s_hidden = 0 AND s_draft = 0 ORDER BY id',
@@ -311,7 +308,6 @@ function buildSitemapConfig(
                 'url' => ['location' => 'articles/recent/%s/'],
                 'sql' => [
                     'fetch_mode' => 'stream',
-                    'limit' => min(2000, $count),
                     'data_request' => "SELECT id, lastmod FROM articles WHERE date_add >= '2024-02-01' ORDER BY id",
                     'data_id' => 'id',
                     'data_lastmod' => 'lastmod',
@@ -326,35 +322,27 @@ function buildSitemapConfig(
 /**
  * @return array<string, array{expected_urls: int, expected_files: int, fetch_mode: string}>
  */
-function expectedSections(string $driver, int $count, int $urlsPerFile): array
+function expectedSections(string $driver, int $count): array
 {
+    $urlsPerFile = 50000;
     $actualCount = $count - intdiv($count, 5);
     $visibleCount = $count - intdiv($count, 10) - intdiv($count, 15) + intdiv($count, 30);
-    $recentCount = max(0, $count - 743);
-
-    $allLimit = min(3000, $count);
-    $visibleOffset = min(100, max(0, $count - 1));
-    $visibleLimit = min(250, $count);
-    $recentLimit = min(2000, $count);
-
-    $allExpected = min($allLimit, $actualCount);
-    $visibleExpected = min($visibleLimit, max(0, $visibleCount - $visibleOffset));
-    $recentExpected = min($recentLimit, $recentCount);
+    $recentCount = max(0, $count - 44639);
 
     return [
         'articles_all' => [
-            'expected_urls' => $allExpected,
-            'expected_files' => (int)ceil($allExpected / $urlsPerFile),
+            'expected_urls' => $actualCount,
+            'expected_files' => (int)ceil($actualCount / $urlsPerFile),
             'fetch_mode' => $driver === 'pgsql' ? 'chunks' : 'stream',
         ],
         'articles_visible' => [
-            'expected_urls' => $visibleExpected,
-            'expected_files' => (int)ceil($visibleExpected / $urlsPerFile),
+            'expected_urls' => $visibleCount,
+            'expected_files' => (int)ceil($visibleCount / $urlsPerFile),
             'fetch_mode' => 'chunks',
         ],
         'articles_recent' => [
-            'expected_urls' => $recentExpected,
-            'expected_files' => (int)ceil($recentExpected / $urlsPerFile),
+            'expected_urls' => $recentCount,
+            'expected_files' => (int)ceil($recentCount / $urlsPerFile),
             'fetch_mode' => 'stream',
         ],
     ];
@@ -432,7 +420,7 @@ foreach (SEED_DRIVERS as $driver) {
         insertSeedRows($pdo, $driver, $count);
         echo "[{$driver}] articles: {$count} rows inserted" . PHP_EOL;
 
-        $urlsPerFile = min(1000, $count);
+        $urlsPerFile = 50000;
         $config = buildSitemapConfig($driver, $block, $configDir, $driverDir, $count);
         $sitemapConfigPath = $driverDir . '/config.yaml';
         file_put_contents(
@@ -449,7 +437,7 @@ foreach (SEED_DRIVERS as $driver) {
             'count' => $count,
             'table' => SEED_TABLE,
             'urls_per_file' => $urlsPerFile,
-            'sections' => expectedSections($driver, $count, $urlsPerFile),
+            'sections' => expectedSections($driver, $count),
         ];
 
         echo "[{$driver}] config written: {$sitemapConfigPath}" . PHP_EOL;

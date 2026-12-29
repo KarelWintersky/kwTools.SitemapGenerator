@@ -28,18 +28,10 @@ final class SqlProvider implements DataProviderInterface
         private readonly int $limitUrls,
         private readonly int $sleepBetweenChunks,
         private readonly ?Messenger $messenger = null,
-        private readonly int $offset = 0,
-        private readonly int $limit = 0,
         private readonly string $fetchMode = self::FETCH_MODE_STREAM,
     ) {
         if ($this->limitUrls <= 0) {
             throw new SitemapGeneratorException("limit_urls must be positive, got {$this->limitUrls}");
-        }
-        if ($this->offset < 0) {
-            throw new SitemapGeneratorException("offset must be >= 0, got {$this->offset}");
-        }
-        if ($this->limit < 0) {
-            throw new SitemapGeneratorException("limit must be >= 0, got {$this->limit}");
         }
         if (!in_array($this->fetchMode, self::FETCH_MODES, true)) {
             throw new SitemapGeneratorException(
@@ -105,24 +97,17 @@ final class SqlProvider implements DataProviderInterface
         }
         $urlCount = (int)$row[$countValue];
 
-        if ($urlCount <= $this->offset) {
+        if ($urlCount <= 0) {
             return;
         }
 
-        $availableCount = $urlCount - $this->offset;
-        $sliceCount = $this->limit > 0 ? min($availableCount, $this->limit) : $availableCount;
-
-        if ($sliceCount <= 0) {
-            return;
-        }
-
-        $chunksCount = (int)ceil($sliceCount / $this->limitUrls);
-        $offset = $this->offset;
+        $chunksCount = (int)ceil($urlCount / $this->limitUrls);
+        $offset = 0;
         $processed = 0;
         $chunkStart = microtime(true);
 
         for ($i = 0; $i < $chunksCount; $i++) {
-            $queryLimit = min($this->limitUrls, $sliceCount - $processed);
+            $queryLimit = min($this->limitUrls, $urlCount - $processed);
             $query = $dataRequest . " LIMIT {$queryLimit} OFFSET {$offset}";
             $dataStatement = $this->connector->query($query);
             if ($dataStatement === false) {
@@ -165,7 +150,7 @@ final class SqlProvider implements DataProviderInterface
      */
     private function yieldStreamed(SqlSettings $sql, string $dataRequest): Generator
     {
-        $query = $this->buildStreamQuery($dataRequest);
+        $query = $dataRequest;
         $unbuffered = $this->enableUnbuffered();
 
         try {
@@ -174,7 +159,7 @@ final class SqlProvider implements DataProviderInterface
                 throw new SitemapGeneratorException("Section [{$this->section->name}]: data query failed");
             }
 
-            $batchOffset = $this->offset;
+            $batchOffset = 0;
             $batchCount = 0;
             $chunkStart = microtime(true);
 
@@ -256,27 +241,6 @@ final class SqlProvider implements DataProviderInterface
         }
 
         return [sprintf($this->section->url->location, $id), $lastmod, (string)$id, null, null];
-    }
-
-    private function buildStreamQuery(string $dataRequest): string
-    {
-        if ($this->limit > 0) {
-            $query = $dataRequest . " LIMIT {$this->limit}";
-            if ($this->offset > 0) {
-                $query .= " OFFSET {$this->offset}";
-            }
-            return $query;
-        }
-
-        if ($this->offset > 0) {
-            return $dataRequest . match ($this->databaseDriver()) {
-                'mysql' => " LIMIT 18446744073709551615 OFFSET {$this->offset}",
-                'sqlite' => " LIMIT -1 OFFSET {$this->offset}",
-                default => " OFFSET {$this->offset}",
-            };
-        }
-
-        return $dataRequest;
     }
 
     private function logChunk(int $offset, int $count, float $chunkStart): void

@@ -313,9 +313,7 @@ final class Command
         );
         CLIConsole::say(
             sprintf(
-                'Defaults: offset=%d, limit=%d, suffix_width=%d, starting_suffix=%d, refresh_interval=%d',
-                $global->offset,
-                $global->limit,
+                'Defaults: suffix_width=%d, starting_suffix=%d, refresh_interval=%d',
                 $global->suffixWidth,
                 $global->startingSuffix,
                 $global->refreshInterval
@@ -340,12 +338,10 @@ final class Command
 
             CLIConsole::say(
                 sprintf(
-                    "  [%s] source=%s enabled=%s offset=%d limit=%d suffix_width=%d starting_suffix=%d refresh_interval=%d sql_fetch_mode=%s (%s)",
+                    "  [%s] source=%s enabled=%s suffix_width=%d starting_suffix=%d refresh_interval=%d sql_fetch_mode=%s (%s)",
                     $section->name,
                     $section->source,
                     $section->enabled ? '1' : '0',
-                    $section->sql !== null && $section->sql->offset !== null ? $section->sql->offset : $global->offset,
-                    $section->sql !== null && $section->sql->limit !== null ? $section->sql->limit : $global->limit,
                     $section->suffixWidth ?? $global->suffixWidth,
                     $section->startingSuffix ?? $global->startingSuffix,
                     ConfigRules::effectiveRefreshInterval($config, $section),

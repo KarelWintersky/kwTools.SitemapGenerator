@@ -166,8 +166,6 @@ final class IniConfigAdapter
                 'sql_data_id' => 'data_id',
                 'sql_data_lastmod' => 'data_lastmod',
                 'sql_fetch_mode' => 'fetch_mode',
-                'offset' => 'offset',
-                'limit' => 'limit',
             ];
             $sql = [];
             foreach ($sqlMap as $from => $to) {

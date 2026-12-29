@@ -169,12 +169,6 @@ final class SingleFileGenerator
                     ? $section->sleep->betweenChunks
                     : $globalSleepChunks,
                 messenger: $this->messenger,
-                offset: $section->sql !== null && $section->sql->offset !== null
-                    ? $section->sql->offset
-                    : $this->config->global->offset,
-                limit: $section->sql !== null && $section->sql->limit !== null
-                    ? $section->sql->limit
-                    : $this->config->global->limit,
                 fetchMode: ConfigRules::effectiveSqlFetchMode($this->config, $section),
             ),
             Section::SOURCE_CSV => new CsvProvider($section, $this->config->configDir),
