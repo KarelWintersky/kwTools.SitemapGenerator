@@ -117,7 +117,7 @@ final class ConfigValidatorTest extends TestCase
         self::assertSame(52428800, $global->bytesPerFile);
         self::assertSame(0, $global->sleepBetweenSections);
         self::assertSame(0, $global->sleepBetweenChunks);
-        self::assertSame(0, $global->leadingZero);
+        self::assertSame(0, $global->suffixWidth);
         self::assertSame(0, $global->offset);
         self::assertSame(0, $global->limit);
         self::assertSame(1, $global->startingSuffix);
@@ -130,7 +130,7 @@ final class ConfigValidatorTest extends TestCase
     {
         $dir = $this->createTempDir();
         $config = $this->baseConfig(
-            ['offset' => '10', 'limit' => '100', 'leading_zero' => '3', 'starting_suffix' => '0', 'filename_mask' => 'p-%s', 'refresh_interval' => '24h'],
+            ['offset' => '10', 'limit' => '100', 'suffix_width' => '3', 'starting_suffix' => '0', 'filename_mask' => 'p-%s', 'refresh_interval' => '24h'],
             [
                 'global' => [
                     'state_file' => '$/state.json',
@@ -139,7 +139,7 @@ final class ConfigValidatorTest extends TestCase
                     'log_file' => '/tmp/sitemap.log',
                     'offset' => 5,
                     'limit' => 500,
-                    'leading_zero' => 2,
+                    'suffix_width' => 2,
                     'starting_suffix' => 1,
                     'refresh_interval' => '10m',
                 ],
@@ -183,14 +183,14 @@ final class ConfigValidatorTest extends TestCase
         self::assertSame(200, $global->sleepBetweenChunks);
         self::assertSame(5, $global->offset);
         self::assertSame(500, $global->limit);
-        self::assertSame(2, $global->leadingZero);
+        self::assertSame(2, $global->suffixWidth);
         self::assertSame(600, $global->refreshInterval);
         self::assertTrue($global->rootPageEnabled);
         self::assertSame('main', $global->rootPageFilePrefix);
 
         self::assertSame(10, $section->offset);
         self::assertSame(100, $section->limit);
-        self::assertSame(3, $section->leadingZero);
+        self::assertSame(3, $section->suffixWidth);
         self::assertSame(0, $section->startingSuffix);
         self::assertSame('p-%s', $section->filenameMask);
         self::assertSame(86400, $section->refreshInterval);
@@ -317,10 +317,10 @@ final class ConfigValidatorTest extends TestCase
             ],
             'limit too big for leading zero' => [
                 static function (array $c): array {
-                    $c['sections']['pages']['leading_zero'] = 11;
+                    $c['sections']['pages']['suffix_width'] = 11;
                     return $c;
                 },
-                "Option 'Section 'pages'.leading_zero' must be in range 0..10",
+                "Option 'Section 'pages'.suffix_width' must be in range 0..10",
             ],
             'urls_per_file zero' => [
                 static function (array $c): array {
@@ -699,5 +699,21 @@ final class ConfigValidatorTest extends TestCase
         $fileLoaded = ConfigLoader::load($configPath);
         self::assertSame(0.5, $fileLoaded->sections[0]->urlPriority);
         self::assertSame('never', $fileLoaded->sections[0]->urlChangefreq);
+    }
+
+    public function testOldLeadingZeroIsRejectedWithRenameHint(): void
+    {
+        $config = $this->baseConfig([], ['global' => ['leading_zero' => 2]]);
+        try {
+            (new ConfigValidator())->validate($config);
+            self::fail('Expected ConfigException for global.leading_zero');
+        } catch (ConfigException $e) {
+            self::assertStringContainsString("Option 'leading_zero' was renamed to 'suffix_width'", $e->getMessage());
+        }
+
+        $config = $this->baseConfig(['leading_zero' => 2]);
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Section 'pages': option 'leading_zero' was renamed to 'suffix_width'");
+        (new ConfigValidator())->validate($config);
     }
 }

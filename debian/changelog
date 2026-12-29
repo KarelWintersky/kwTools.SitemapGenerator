@@ -1,3 +1,11 @@
+kwsitemapgenerator (2.205.0) stable; urgency=medium
+
+  * [*] ключ leading_zero переименован в suffix_width (общее число цифр номера файла, поведение паддинга сохранено)
+  * [*] old leading_zero отклоняется с явной ошибкой (не алиас)
+  * [*] обновлены --example, README, примеры конфигов, --validate --verbose и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 19:00:00 +0300
+
 kwsitemapgenerator (2.204.0) stable; urgency=medium
 
   * [+] ограниченный режим output.single_file: один <urlset> атомарно пишется в output.index_file

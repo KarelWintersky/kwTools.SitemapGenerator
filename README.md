@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.204.0
+Version 2.205.0
 
 # Установка
 
@@ -131,7 +131,7 @@ global:
   logging: false                              # true: писать лог в log_file независимо от verbose/--verbose
   log_file: '/var/log/sitemapgenerator.log'   # обязателен, если logging: true
   state_file: '$/.sitemap-state.json'         # если не указан: <имя_конфига>.state.json
-  leading_zero: 0                             # ширина паддинга номера файла (0..10)
+  suffix_width: 0                             # ширина номера файла: общее число цифр (0..10)
   offset: 0                                   # SQL OFFSET по умолчанию
   limit: 0                                    # максимум строк на секцию (0 = без ограничения)
   starting_suffix: 1                          # первый номер файла секции
@@ -168,7 +168,7 @@ output:
 - нельзя `global.state_file` и `refresh_interval > 0` (глобально или в секции);
 - `--sections` и `--force-section` запрещены — всегда генерируются все включённые секции;
 - `limits.urls_per_file` и `limits.bytes_per_file` действуют суммарно на весь файл; при превышении — ошибка, старый `index_file` не изменяется, автосплита нет;
-- в секциях разрешён только whitelist ключей: `enabled`, `source`, `offset`, `limit`, `url_location`, `url_priority`, `url_changefreq`, `lastmod`, `sql_data_request`, `sql_data_id`, `sql_data_lastmod`, `sql_fetch_mode`, `sql_count_request`, `sql_count_value`, `filename`, `csv_data_id`, `csv_data_lastmod`, `csv_data_changefreq`, `csv_data_priority`, `csv_delimiter`, `csv_enclosure`, `sleep_between_sections`, `sleep_between_chunks`. Ключи вывода/именования (`radical`, `filename_mask`, `leading_zero`, `starting_suffix`, `sitemaps_storage`, `site_href`, `use_gzip`) и любые неизвестные ключи — ошибка валидации;
+- в секциях разрешён только whitelist ключей: `enabled`, `source`, `offset`, `limit`, `url_location`, `url_priority`, `url_changefreq`, `lastmod`, `sql_data_request`, `sql_data_id`, `sql_data_lastmod`, `sql_fetch_mode`, `sql_count_request`, `sql_count_value`, `filename`, `csv_data_id`, `csv_data_lastmod`, `csv_data_changefreq`, `csv_data_priority`, `csv_delimiter`, `csv_enclosure`, `sleep_between_sections`, `sleep_between_chunks`. Ключи вывода/именования (`radical`, `filename_mask`, `suffix_width`, `starting_suffix`, `sitemaps_storage`, `site_href`, `use_gzip`) и любые неизвестные ключи — ошибка валидации;
 - metadata URL'ов (`url_priority`/`url_changefreq`, CSV per-row значения, `priority: 0`) работают как в обычном режиме; при отсутствии значений теги не выводятся.
 
 ## Секция `limits`
@@ -300,7 +300,7 @@ sections:
 - `enabled: 0` — отключить секцию (по умолчанию включена).
 - `radical` — корень имени файла (`articles-1`, `articles-2`, ...), по умолчанию имя секции.
 - `filename_mask` — маска имени файла с ровно одним `%s` и без расширения (например `articles-%s`); `.xml`/`.xml.gz` добавляется автоматически.
-- `leading_zero` — ширина паддинга номера файла нулями (int 0..10).
+- `suffix_width` — ширина номера файла: общее число цифр (int 0..10; 0 — без паддинга, 2 — `01`, `02`, 5 — `00001`).
 - `offset` / `limit` — срез строк для SQL-секции (`limit: 0` — без ограничения; в `stream` применяется один раз к потоку).
 - `starting_suffix` — первый номер файла секции (по умолчанию 1).
 - `refresh_interval` — минимальный интервал между успешными генерациями секции; перекрывает `global.refresh_interval`.
@@ -347,7 +347,7 @@ sections:
   articles_base:
     source: sql
     filename_mask: 'articles-%s'
-    leading_zero: 2
+    suffix_width: 2
     offset: 0
     limit: 20000
     starting_suffix: 0

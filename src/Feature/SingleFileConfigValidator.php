@@ -82,6 +82,11 @@ final class SingleFileConfigValidator
                 continue;
             }
             foreach ($section as $key => $value) {
+                if ($key === 'leading_zero') {
+                    throw new ConfigException(
+                        "Section '{$name}': option 'leading_zero' was renamed to 'suffix_width'"
+                    );
+                }
                 if (!in_array((string)$key, self::ALLOWED_SECTION_KEYS, true)) {
                     throw new ConfigException(
                         "Section '{$name}': option '{$key}' is not allowed in output.single_file mode"

@@ -18,7 +18,7 @@ global:
   # state_file: '$/sitemap.state.json'
 
   # Значения по умолчанию для секций:
-  leading_zero: 0          # ширина паддинга номера файла нулями (0 = без нулей)
+  suffix_width: 0          # ширина номера файла: общее число цифр (0 = без паддинга)
   offset: 0                # SQL OFFSET
   limit: 0                 # максимум строк на секцию (0 = без ограничения)
   starting_suffix: 1       # первый номер файла секции
@@ -85,7 +85,7 @@ sections:
     source: 'sql'
     radical: 'articles'
     filename_mask: 'articles-%s'   # без расширения: .xml/.xml.gz добавляется само
-    leading_zero: 2                # -> articles-00, articles-01, ...
+    suffix_width: 2                # общее число цифр: articles-00, articles-01, ...
     offset: 0
     limit: 20000
     starting_suffix: 0
@@ -104,7 +104,7 @@ sections:
     source: 'sql'
     radical: 'articles_today'
     filename_mask: 'articles-today-%s'
-    leading_zero: 2
+    suffix_width: 2
     offset: 0
     limit: 1000
     starting_suffix: 0

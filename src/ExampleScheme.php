@@ -16,7 +16,7 @@ final class ExampleScheme
             '{{VERSION}}' => Version::VERSION,
             '{{VERBOSE}}' => self::bool(GlobalSettings::DEFAULT_VERBOSE),
             '{{LOGGING}}' => self::bool(GlobalSettings::DEFAULT_LOGGING),
-            '{{LEADING_ZERO}}' => (string)GlobalSettings::DEFAULT_LEADING_ZERO,
+            '{{SUFFIX_WIDTH}}' => (string)GlobalSettings::DEFAULT_SUFFIX_WIDTH,
             '{{OFFSET}}' => (string)GlobalSettings::DEFAULT_OFFSET,
             '{{LIMIT}}' => (string)GlobalSettings::DEFAULT_LIMIT,
             '{{STARTING_SUFFIX}}' => (string)GlobalSettings::DEFAULT_STARTING_SUFFIX,
@@ -69,7 +69,7 @@ global:
   # state_file: '$/.sitemap.state.json'
 
   # Значения по умолчанию для секций (секция может переопределить):
-  leading_zero: {{LEADING_ZERO}}        # ширина паддинга номера файла нулями (0..10)
+  suffix_width: {{SUFFIX_WIDTH}}        # ширина номера файла: общее число цифр (0..10)
   offset: {{OFFSET}}                    # SQL OFFSET по умолчанию для секций
   limit: {{LIMIT}}                      # максимум строк на секцию (0 = без ограничения)
   starting_suffix: {{STARTING_SUFFIX}}  # первый номер файла секции
@@ -136,7 +136,7 @@ sections:
     source: 'sql'
     radical: 'articles'
     filename_mask: 'articles-%s'
-    leading_zero: 2
+    suffix_width: 2                # общее число цифр: 00, 01, ...
     offset: 0
     limit: 0
     starting_suffix: 1
@@ -166,7 +166,7 @@ sections:
     source: 'sql'
     radical: 'articles_today'
     filename_mask: 'articles-today-%s'
-    leading_zero: 2
+    suffix_width: 2                # общее число цифр: 00, 01, ...
     offset: 0
     limit: 1000
     starting_suffix: 0
@@ -186,7 +186,7 @@ sections:
     radical: 'pages'
     filename_mask: 'pages-%s'
     filename: '$/data/pages.txt'   # '$' — каталог конфигурации
-    leading_zero: 2
+    suffix_width: 2
     refresh_interval: '24h'        # также включает ведение state-файла
     url_location: 'pages/%s/'
     url_priority: 0.5

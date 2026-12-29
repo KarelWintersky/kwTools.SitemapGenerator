@@ -34,7 +34,7 @@ final class ExampleSchemeTest extends TestCase
         self::assertStringContainsString('logging: false', $yaml);
         self::assertStringContainsString("sql_fetch_mode: 'auto'", $yaml);
         self::assertStringContainsString('starting_suffix: 1', $yaml);
-        self::assertStringContainsString('leading_zero: 0', $yaml);
+        self::assertStringContainsString('suffix_width: 0', $yaml);
         self::assertStringContainsString('refresh_interval: 0', $yaml);
         foreach (['global:', 'output:', 'limits:', 'sleep:', 'database:', 'root_page:', 'sections:', 'filename_mask:', 'use_gzip', "articles_today:", "refresh_interval: '10m'", "source: 'csv'", 'csv_data_id:', 'csv_delimiter:', 'single_file: false'] as $needle) {
             self::assertStringContainsString($needle, $yaml);
@@ -57,7 +57,7 @@ final class ExampleSchemeTest extends TestCase
         self::assertSame('-', $global->outputFilenameSeparator);
         self::assertSame(50000, $global->urlsPerFile);
         self::assertSame(52428800, $global->bytesPerFile);
-        self::assertSame(0, $global->leadingZero);
+        self::assertSame(0, $global->suffixWidth);
         self::assertSame(0, $global->offset);
         self::assertSame(0, $global->limit);
         self::assertSame(1, $global->startingSuffix);

@@ -160,7 +160,7 @@ final class SitemapFileSaverTest extends TestCase
             useGzip: false,
             maxLinks: 2,
             filenameMask: 'static-%s',
-            leadingZero: 2,
+            suffixWidth: 2,
             startingSuffix: 0,
         );
 
@@ -227,5 +227,23 @@ final class SitemapFileSaverTest extends TestCase
         $saver->stop();
 
         self::assertStringContainsString('<lastmod>2024-01-02 10:30</lastmod>', (string)file_get_contents($dir . '/pages-1.xml'));
+    }
+
+    public function testSuffixWidthIsTotalDigitsNotLeadingZerosCount(): void
+    {
+        foreach ([[0, 'pages-1.xml'], [1, 'pages-1.xml'], [2, 'pages-01.xml'], [5, 'pages-00001.xml']] as [$width, $expectedName]) {
+            $dir = $this->createTempDir();
+            $saver = new SitemapFileSaver(
+                storagePath: $dir,
+                domain: 'http://example.test/',
+                name: 'pages',
+                useGzip: false,
+                suffixWidth: $width,
+            );
+            $saver->push('pages/1/', 1700000000);
+            $saver->stop();
+
+            self::assertSame([$expectedName], $saver->getIndex(), "suffix_width={$width}");
+        }
     }
 }

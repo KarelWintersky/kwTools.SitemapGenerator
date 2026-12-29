@@ -310,7 +310,7 @@ final class Generator
             'site_href' => $section->siteHref ?? $global->href,
             'use_gzip' => $section->useGzip ?? $global->outputGzip,
             'filename_mask' => $section->filenameMask,
-            'leading_zero' => $section->leadingZero ?? $global->leadingZero,
+            'suffix_width' => $section->suffixWidth ?? $global->suffixWidth,
             'offset' => $this->effectiveOffset($section),
             'limit' => $this->effectiveLimit($section),
             'starting_suffix' => $this->effectiveStartingSuffix($section),
@@ -622,7 +622,7 @@ final class Generator
             maxLinks: $global->urlsPerFile,
             dateFormat: $global->outputDateFormat,
             filenameMask: $section->filenameMask,
-            leadingZero: $section->leadingZero ?? $global->leadingZero,
+            suffixWidth: $section->suffixWidth ?? $global->suffixWidth,
             startingSuffix: $this->effectiveStartingSuffix($section),
         );
 

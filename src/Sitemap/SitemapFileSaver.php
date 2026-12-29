@@ -21,7 +21,7 @@ final class SitemapFileSaver
     private string $name;
     private string $separator;
     private ?string $filenameMask;
-    private int $leadingZero;
+    private int $suffixWidth;
 
     private ?float $defaultPriority;
     private ?string $defaultChangefreq;
@@ -61,7 +61,7 @@ final class SitemapFileSaver
      * @param int    $maxLinks    максимальное количество ссылок в файле
      * @param string $dateFormat 'iso8601' | любой формат date()
      * @param string|null $filenameMask маска имени файла с %s (без расширения)
-     * @param int $leadingZero ширина паддинга суффикса нулями (0 = без паддинга)
+     * @param int $suffixWidth ширина номера файла: общее число цифр (0 = без паддинга)
      * @param int $startingSuffix первый номер файла секции
      */
     public function __construct(
@@ -76,7 +76,7 @@ final class SitemapFileSaver
         int $maxLinks = 50000,
         string $dateFormat = 'iso8601',
         ?string $filenameMask = null,
-        int $leadingZero = 0,
+        int $suffixWidth = 0,
         int $startingSuffix = 1,
     ) {
         if ($maxSize <= 0) {
@@ -85,8 +85,8 @@ final class SitemapFileSaver
         if ($maxLinks <= 0) {
             throw new SitemapGeneratorException("limit_urls must be positive, got {$maxLinks}");
         }
-        if ($leadingZero < 0) {
-            throw new SitemapGeneratorException("leading_zero must be >= 0, got {$leadingZero}");
+        if ($suffixWidth < 0) {
+            throw new SitemapGeneratorException("suffix_width must be >= 0, got {$suffixWidth}");
         }
         if ($startingSuffix < 0) {
             throw new SitemapGeneratorException("starting_suffix must be >= 0, got {$startingSuffix}");
@@ -100,7 +100,7 @@ final class SitemapFileSaver
         $this->name = $name;
         $this->separator = $separator;
         $this->filenameMask = $filenameMask;
-        $this->leadingZero = $leadingZero;
+        $this->suffixWidth = $suffixWidth;
         $this->currentFileNumber = $startingSuffix - 1;
         $this->defaultPriority = $priority;
         $this->defaultChangefreq = ($changefreq !== null && $changefreq !== '') ? $changefreq : null;
@@ -187,7 +187,7 @@ final class SitemapFileSaver
 
         $this->buffer .= self::XML_FOOTER;
 
-        $suffix = str_pad((string)$this->currentFileNumber, $this->leadingZero, '0', STR_PAD_LEFT);
+        $suffix = str_pad((string)$this->currentFileNumber, $this->suffixWidth, '0', STR_PAD_LEFT);
         $baseFilename = $this->filenameMask !== null
             ? str_replace('%s', $suffix, $this->filenameMask)
             : $this->name . $this->separator . $suffix;

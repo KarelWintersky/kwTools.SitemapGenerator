@@ -166,6 +166,20 @@ final class SingleFileConfigValidatorTest extends TestCase
                 },
                 "option 'sitemaps_storage' is not allowed",
             ],
+            'old leading_zero' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['leading_zero'] = 2;
+                    return $c;
+                },
+                "Section 'pages': option 'leading_zero' was renamed to 'suffix_width'",
+            ],
+            'suffix_width not allowed' => [
+                static function (array $c): array {
+                    $c['sections']['pages']['suffix_width'] = 2;
+                    return $c;
+                },
+                "option 'suffix_width' is not allowed",
+            ],
             'unknown key' => [
                 static function (array $c): array {
                     $c['sections']['pages']['foo'] = 'bar';

@@ -13,7 +13,7 @@ final class GlobalSettings
     public const DEFAULT_SEPARATOR = '-';
     public const DEFAULT_DATE_FORMAT = 'iso8601';
     public const DATE_FORMAT_ISO8601 = 'iso8601';
-    public const DEFAULT_LEADING_ZERO = 0;
+    public const DEFAULT_SUFFIX_WIDTH = 0;
     public const DEFAULT_OFFSET = 0;
     public const DEFAULT_LIMIT = 0;
     public const DEFAULT_STARTING_SUFFIX = 1;
@@ -43,7 +43,7 @@ final class GlobalSettings
         public readonly int $bytesPerFile,
         public readonly int $sleepBetweenSections,
         public readonly int $sleepBetweenChunks,
-        public readonly int $leadingZero,
+        public readonly int $suffixWidth,
         public readonly int $offset,
         public readonly int $limit,
         public readonly int $startingSuffix,
@@ -111,7 +111,7 @@ final class GlobalSettings
             bytesPerFile: $bytesPerFile,
             sleepBetweenSections: (int)($sleep['between_sections'] ?? self::DEFAULT_SLEEP),
             sleepBetweenChunks: (int)($sleep['between_chunks'] ?? self::DEFAULT_SLEEP),
-            leadingZero: (int)($global['leading_zero'] ?? self::DEFAULT_LEADING_ZERO),
+            suffixWidth: (int)($global['suffix_width'] ?? self::DEFAULT_SUFFIX_WIDTH),
             offset: (int)($global['offset'] ?? self::DEFAULT_OFFSET),
             limit: (int)($global['limit'] ?? self::DEFAULT_LIMIT),
             startingSuffix: (int)($global['starting_suffix'] ?? self::DEFAULT_STARTING_SUFFIX),

@@ -94,6 +94,10 @@ final class ConfigValidator
         /** @var array<string, mixed> $global */
         $global = $raw['global'];
 
+        if (isset($global['leading_zero'])) {
+            throw new ConfigException("Option 'leading_zero' was renamed to 'suffix_width'");
+        }
+
         if (!isset($global['href']) || !is_string($global['href']) || trim($global['href']) === '') {
             throw new ConfigException("Missing required option 'href' in 'global'");
         }
@@ -256,10 +260,10 @@ final class ConfigValidator
      */
     private function validateNumericOptions(array $values, string $scope): void
     {
-        if (isset($values['leading_zero'])) {
-            $value = $this->intValue($values['leading_zero'], "{$scope}.leading_zero");
+        if (isset($values['suffix_width'])) {
+            $value = $this->intValue($values['suffix_width'], "{$scope}.suffix_width");
             if ($value < 0 || $value > 10) {
-                throw new ConfigException("Option '{$scope}.leading_zero' must be in range 0..10, got {$value}");
+                throw new ConfigException("Option '{$scope}.suffix_width' must be in range 0..10, got {$value}");
             }
         }
 
@@ -315,6 +319,10 @@ final class ConfigValidator
      */
     private function validateSection(string $name, array $section, string $databaseFetchMode, string $driver): void
     {
+        if (isset($section['leading_zero'])) {
+            throw new ConfigException("Section '{$name}': option 'leading_zero' was renamed to 'suffix_width'");
+        }
+
         if (!$this->isEnabled($section)) {
             return;
         }
