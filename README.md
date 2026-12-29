@@ -84,6 +84,7 @@ sitemapgenerator --config=/path/to/my_sitemap.yaml --validate --verbose
 В папке `/docs/example/`:
 
 - `config.sitemap+db.yaml.example` — пример конфигурационного файла (YAML);
+- `config.single-file.yaml.example` — пример конфигурации для режима `output.single_file: true` (один `<urlset>` в `output.index_file`, только разрешённые ключи секций);
 - `config.sitemap+db.ini.example` — исторический пример старого INI-формата (не поддерживается; последняя версия с поддержкой INI — 2.3.1, начиная с 2.99.0 используется только YAML).
 
 ## Безопасность доступа

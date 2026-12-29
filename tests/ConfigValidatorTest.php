@@ -79,6 +79,16 @@ final class ConfigValidatorTest extends TestCase
         self::assertNotNull($config->database);
     }
 
+    public function testSingleFileExampleConfigIsValid(): void
+    {
+        $config = ConfigLoader::load(dirname(__DIR__) . '/docs/example/config.single-file.yaml.example');
+
+        self::assertTrue($config->global->outputSingleFile);
+        self::assertFalse($config->global->outputGzip);
+        self::assertCount(3, $config->sections);
+        self::assertSame([], $config->validationWarnings);
+    }
+
     public function testMinimalConfigIsValid(): void
     {
         (new ConfigValidator())->validate($this->baseConfig());
