@@ -796,4 +796,63 @@ final class ConfigValidatorTest extends TestCase
         $this->expectExceptionMessage("Section 'pages': option 'sitehref' is not allowed, use 'site_href'");
         (new ConfigValidator())->validate($config);
     }
+
+    public function testUnknownKeysInGlobalBlocksProduceWarnings(): void
+    {
+        $config = $this->baseConfig([], [
+            'global' => ['unknown_global' => 1],
+            'output' => ['unknown_output' => 1],
+            'limits' => ['urls_per_file' => 50000, 'unknown_limits' => 1],
+            'sleep' => ['between_sections' => 0, 'unknown_sleep' => 1],
+            'database' => ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite', 'unknown_db' => 1],
+            'root_page' => ['enabled' => false, 'unknown_root' => 1],
+        ]);
+
+        $validator = new ConfigValidator();
+        $validator->validate($config);
+        $warnings = implode("\n", $validator->getWarnings());
+
+        foreach ([
+            "Option 'global.unknown_global' is unknown",
+            "Option 'output.unknown_output' is unknown",
+            "Option 'limits.unknown_limits' is unknown",
+            "Option 'sleep.unknown_sleep' is unknown",
+            "Option 'database.unknown_db' is unknown",
+            "Option 'root_page.unknown_root' is unknown",
+        ] as $expected) {
+            self::assertStringContainsString($expected, $warnings);
+        }
+    }
+
+    public function testLegacyGlobalKeysAreRejectedWithHints(): void
+    {
+        $cases = [
+            ['sitehref', 'href'],
+            ['sitemaps_storage', 'output.directory'],
+            ['limit_urls', 'limits.urls_per_file'],
+            ['use_gzip', 'output.gzip'],
+            ['include_root_page', 'root_page.enabled / root_page.file_prefix'],
+            ['sleep_between_chunks', 'sleep.between_chunks'],
+        ];
+
+        foreach ($cases as [$key, $hint]) {
+            $config = $this->baseConfig([], ['global' => [$key => 'x']]);
+            try {
+                (new ConfigValidator())->validate($config);
+                self::fail("Expected ConfigException for global.{$key}");
+            } catch (ConfigException $e) {
+                self::assertStringContainsString("Option '{$key}' is not allowed, use '{$hint}'", $e->getMessage());
+            }
+        }
+
+        foreach (['db_section_suffix', 'locale'] as $key) {
+            $config = $this->baseConfig([], ['global' => [$key => 'x']]);
+            try {
+                (new ConfigValidator())->validate($config);
+                self::fail("Expected ConfigException for global.{$key}");
+            } catch (ConfigException $e) {
+                self::assertStringContainsString("Option '{$key}' is no longer supported (removed)", $e->getMessage());
+            }
+        }
+    }
 }

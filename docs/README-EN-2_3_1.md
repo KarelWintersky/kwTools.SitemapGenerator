@@ -1,3 +1,5 @@
+# This file is OUTDATED, actual for 2.3.1 version
+
 # What is this?
 
 Universal sitemap generator tool.

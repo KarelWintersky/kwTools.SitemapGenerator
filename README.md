@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.208.0 UNSTABLE
+Version 2.209.0 UNSTABLE
 
 # Установка
 
@@ -21,6 +21,8 @@ make phar        # сборка sitemapgenerator.phar
 sudo make install
 sitemapgenerator --help
 ```
+
+NB: Для сборки необходим докер.
 
 ## Разработка и тесты
 
@@ -50,7 +52,7 @@ sitemapgenerator --config /path/to/my_sitemap.yaml
 
 ## Параметры командной строки
 
-- `--config` — обязательная опция, путь к YAML-конфигу. Поддерживаются обе формы: `--config /path/to/config.yaml` и `--config=/path/to/config.yaml`.
+- `--config` — обязательная опция, путь к YAML- или INI-конфигу. Поддерживаются обе формы: `--config /path/to/config.yaml` и `--config=/path/to/config.yaml`.
 - `--sections` — список имён секций через запятую (`--sections a,b` или `--sections=a,b`); обрабатываются только указанные секции, `refresh_interval` при этом соблюдается.
 - `--force` — перегенерировать все выбранные секции, игнорируя `refresh_interval`.
 - `--force-section a,b` — принудительно перегенерировать указанные секции (добавляются к выбранным); форма `--force-section=a,b` тоже работает.
@@ -68,7 +70,7 @@ sitemapgenerator --example > my_sitemap.yaml
 sitemapgenerator --example | less
 ```
 
-Печатает полную актуальную схему со всеми опциями, комментариями и дефолтными значениями; `--config` не нужен, ничего не создаёт и не подключается к БД.
+Печатает полную актуальную схему со всеми опциями, комментариями и дефолтными значениями.
 
 ### Проверка конфигурации
 
@@ -85,7 +87,7 @@ sitemapgenerator --config /path/to/my_sitemap.yaml --validate --verbose
 
 - `config.sitemap+db.yaml.example` — пример конфигурационного файла (YAML);
 - `config.single-file.yaml.example` — пример конфигурации для режима `output.single_file: true` (один `<urlset>` в `output.index_file`, только разрешённые ключи секций);
-- `config.sitemap+db.ini.example` — исторический пример старого INI-формата (не поддерживается; последняя версия с поддержкой INI — 2.3.1, начиная с 2.99.0 используется только YAML).
+- `config.sitemap+db.ini.example` — последняя версия с нативной поддержкой INI — 2.3.1, в версии 2.202.0 возвращена поддержка через легаси-адаптер.
 
 ## Безопасность доступа
 
@@ -109,18 +111,18 @@ FLUSH PRIVILEGES;
 - `root_page` — корневая страница сайта (необязательно);
 - `sections` — одна или несколько секций.
 
-Схема 2.206.0 (иерархические блоки секций `url`/`sql`/`csv`/`file`/`sleep`) несовместима со старыми плоскими ключами секций и `global_settings` (алиасов нет).
+Текущая схема (2.206+, иерархические блоки секций `url`/`sql`/`csv`/`file`/`sleep`) несовместима со старыми плоскими ключами секций и `global_settings` (алиасов нет).
 
 ## Legacy INI-конфигурация
 
-Формат определяется по расширению файла: `.ini` — legacy INI, остальное — YAML. INI-файл читается адаптером и преобразуется во внутреннюю схему 2.200.0:
+Формат определяется по расширению файла: `.ini` — legacy INI, остальное — YAML. INI-файл читается адаптером и преобразуется в актуальную вложенную схему (2.206+):
 
 - `[___GLOBAL_SETTINGS___]`: `sitehref` → `href`; `logging` → `verbose` (по умолчанию `true`, как раньше); `sitemaps_storage`/`sitemaps_href`/`sitemaps_mainindex`/`sitemaps_filename_separator`/`use_gzip`/`date_format_type` → `output.*` (`date_format_type`: `iso8601` → `iso8601`, иначе `Y-m-d`); `limit_urls`/`limit_bytes` → `limits.*` (дефолты `50000` и `50000000`); `sleep_between_sections`/`sleep_between_chunks` → `sleep.*`; `include_root_page` → `root_page`; `db_section_suffix` определяет секцию БД;
 - `[___GLOBAL_SETTINGS:<suffix>___]` (по умолчанию `DATABASE`) → `database`; ключи `driver/hostname/port/username/password/database/charset/charset_collate` не переименовываются;
 - остальные секции адаптер преобразует в актуальную вложенную схему: `url_*` → `url.*`, `sql_*`/`offset`/`limit` → `sql.*`, `filename` → `file.path`/`csv.path`, `csv_data_*`/`csv_delimiter`/`csv_enclosure` → `csv.*`, `sleep_between_*` → `sleep.*`; `lastmod` остаётся на уровне секции;
 - для всех SQL-секций legacy INI принудительно выставляется `sql.fetch_mode: stream`; `ORDER BY` в `sql.data_request` не обязателен (валидатор выдаст предупреждение о не гарантированном порядке), `sql.count_request`/`sql.count_value` из старых INI игнорируются в stream.
 
-Новые возможности 2.200.0 (`refresh_interval`, `filename_mask`, `output.use_gzip`, `--example` и т.д.) документированы для YAML; legacy INI предназначен для существующих конфигураций 2.3.x.
+Возможности текущих версий (2.200+: `refresh_interval`, `filename_mask`, `output.use_gzip`, `--example` и т.д.) документированы для YAML; legacy INI предназначен для существующих конфигураций 2.3.x.
 
 ## Секция `global`
 
@@ -213,7 +215,13 @@ database:
 - `stream` — один потоковый запрос без `COUNT(*)` и без `LIMIT/OFFSET`-чанков; для MySQL PDO переключается в unbuffered-режим, строки читаются по одной и сразу уходят в XML-буфер. Сервер сортирует выборку один раз, нет повторных OFFSET-сканов и count-запроса; TCP backpressure естественно притормаживает поток. Размер файла sitemap определяется `limits.urls_per_file`/`limits.bytes_per_file`, прогресс и `sleep.between_chunks` считаются каждые `urls_per_file` строк;
 - `chunks` — режим с `sql.count_request`/`sql.count_value` и чанками `LIMIT/OFFSET`.
 
-В `stream` (и `auto` для MySQL/SQLite) `sql.count_request`/`sql.count_value` необязательны и не выполняются; в `chunks` — обязательны. Для больших таблиц рекомендуется индекс, покрывающий `WHERE` и `ORDER BY` (например, `(s_hidden, s_draft, id)`).
+В `stream` (и `auto` для MySQL/SQLite) `sql.count_request`/`sql.count_value` необязательны и не выполняются; в `chunks` — обязательны. Для больших таблиц рекомендуется составной индекс, покрывающий `WHERE` и `ORDER BY` (например, `(s_hidden, s_draft, id)`):
+
+```sql
+CREATE INDEX articles_s_hidden_s_draft_id_IDX ON articles (s_hidden, s_draft, id);
+```
+
+В MySQL/InnoDB это обычный B-tree; `USING HASH` в InnoDB не поддерживается (hash-индексы есть только у MEMORY-таблиц).
 
 ## Секция `root_page`
 
@@ -344,7 +352,11 @@ sections:
 - сменились параметры БД (`driver/hostname/port/database/username`);
 - передан `--force` / `--force-section` или секция выбрана впервые.
 
-Если ничего генерировать не нужно, генератор не подключается к БД и не переписывает `sitemap.xml`/state. При ошибке секции сохраняются её старые файлы, запись в индексе и state, статус помечается `error`, код возврата ненулевой.
+Если ничего генерировать не нужно, генератор не подключается к БД и не переписывает `sitemap.xml`/state.
+
+При ошибке секции статус в state помечается `error` (или запись остаётся от прошлого успешного запуска), `sitemap.xml` не переписывается этим запуском, код возврата ненулевой. Точность сохранности файлов зависит от режима:
+- в `output.single_file: true` файл пишется атомарно целиком в конце — старый `index_file` при ошибке не меняется;
+- в обычном multi-file режиме файлы секции пишутся в `output.directory` по мере заполнения: при ошибке **до записи первого файла** старые файлы/state/индекс целы; при ошибке **в середине секции** уже записанные новые файлы могли заменить старые, а state и индекс остаются в состоянии прошлого успешного запуска (транзакционная замена файлов секции запланирована в 2.210.0).
 
 Пример:
 

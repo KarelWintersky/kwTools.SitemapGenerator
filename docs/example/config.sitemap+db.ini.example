@@ -1,5 +1,7 @@
-; Legacy INI-формат: поддерживается адаптером (все SQL-секции переводятся в sql_fetch_mode=stream).
-; Новый формат конфигурации — YAML (см. config.sitemap+db.yaml.example).
+; Это конфиг в Legacy INI-формате.
+; Он поддерживается (конвертится "на лету" в YAML-формат, все SQL-секции переводятся в sql_fetch_mode=stream), 
+; но рекомендуется использовать новый формат конфигурации - YAML
+; Смотри `config.sitemap+db.yaml.example`.
 
 [___GLOBAL_SETTINGS___]
 sitehref = 'http://www.example.com/'
@@ -89,7 +91,9 @@ url_priority = '0.5'
 url_changefreq = 'daily'
 lastmod = 'NOW()'
 
-; статические страницы (пустая строчка или одинокий слэш в строке означает ссылку на корень сайта, перекрывается опцией `include_root_page = 1` в глобальной секции)
+; статические страницы 
+; пустая строчка или одинокий слэш в строке означает ссылку на корень сайта, 
+; перекрывается опцией `include_root_page = 1` в глобальной секции
 [static]
 radical = 'static'
 source = 'file'

@@ -35,10 +35,8 @@ build:		##@build Build unsigned DEB Package
 build_unsigned: ##@build_unsigned Build unsigned DEB Package (alias for build)
 	@$(MAKE) build
 
-build_seed:
-	@echo Building SEED SQL file for tests
-
-# ключ `--controlmaint` (сокр `-M`) в dch позволяет использовать для релизной подписи значение пол maintainer из debian/control (это может быть удобнее, чем указывать DEBEMAIL/DEBFULLNAME
+#build_seed:
+#	@echo Building SEED SQL file for tests
 
 dchv:		##@development Append release
 	@export DEBEMAIL="karel.wintersky@yandex.ru" && \
@@ -47,7 +45,7 @@ dchv:		##@development Append release
 	head -n 3 debian/changelog && \
 	echo "$(YELLOW)--------------------------------------------------------------$(RESET)" && \
 	read -p "Next version: " VERSION && \
-	dch -v $$VERSION
+	dch --controlmaint -v $$VERSION
 
 dchr:		##@development Publish release
 	@dch --controlmaint --release --distribution stable

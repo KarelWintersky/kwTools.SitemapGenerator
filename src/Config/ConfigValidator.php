@@ -16,6 +16,41 @@ final class ConfigValidator
     private const MAX_URLS_PER_FILE = 50000;
     private const MAX_BYTES_PER_FILE = 52428800;
 
+    private const GLOBAL_KEYS = [
+        'href', 'verbose', 'logging', 'log_file', 'state_file', 'suffix_width',
+        'offset', 'limit', 'starting_suffix', 'refresh_interval',
+    ];
+
+    private const GLOBAL_LEGACY_KEYS = [
+        'sitehref' => 'href',
+        'sitemaps_storage' => 'output.directory',
+        'sitemaps_href' => 'output.public_href',
+        'sitemaps_mainindex' => 'output.index_file',
+        'sitemaps_filename_separator' => 'output.filename_separator',
+        'use_gzip' => 'output.gzip',
+        'date_format_type' => 'output.date_format',
+        'limit_urls' => 'limits.urls_per_file',
+        'limit_bytes' => 'limits.bytes_per_file',
+        'include_root_page' => 'root_page.enabled / root_page.file_prefix',
+        'sleep_between_sections' => 'sleep.between_sections',
+        'sleep_between_chunks' => 'sleep.between_chunks',
+        'db_section_suffix' => '',
+        'locale' => '',
+    ];
+
+    private const OUTPUT_KEYS = [
+        'directory', 'public_href', 'index_file', 'filename_separator',
+        'gzip', 'use_gzip', 'date_format', 'single_file',
+    ];
+
+    private const LIMITS_KEYS = ['urls_per_file', 'bytes_per_file'];
+    private const SLEEP_KEYS = ['between_sections', 'between_chunks'];
+    private const DATABASE_KEYS = [
+        'driver', 'hostname', 'port', 'username', 'password', 'database',
+        'charset', 'charset_collate', 'sql_fetch_mode',
+    ];
+    private const ROOT_PAGE_KEYS = ['enabled', 'file_prefix'];
+
     private const SECTION_TOP_KEYS = [
         'enabled', 'source', 'radical', 'filename_mask', 'suffix_width', 'starting_suffix',
         'refresh_interval', 'lastmod', 'use_gzip', 'sitemaps_storage', 'site_href',
@@ -124,8 +159,21 @@ final class ConfigValidator
         /** @var array<string, mixed> $global */
         $global = $raw['global'];
 
-        if (isset($global['leading_zero'])) {
-            throw new ConfigException("Option 'leading_zero' was renamed to 'suffix_width'");
+        foreach ($global as $key => $value) {
+            $key = (string)$key;
+            if ($key === 'leading_zero') {
+                throw new ConfigException("Option 'leading_zero' was renamed to 'suffix_width'");
+            }
+            if (array_key_exists($key, self::GLOBAL_LEGACY_KEYS)) {
+                $target = self::GLOBAL_LEGACY_KEYS[$key];
+                if ($target === '') {
+                    throw new ConfigException("Option '{$key}' is no longer supported (removed)");
+                }
+                throw new ConfigException("Option '{$key}' is not allowed, use '{$target}'");
+            }
+            if (!in_array($key, self::GLOBAL_KEYS, true)) {
+                $this->warnings[] = "Option 'global.{$key}' is unknown (ignored)";
+            }
         }
 
         if (!isset($global['href']) || !is_string($global['href']) || trim($global['href']) === '') {
@@ -165,6 +213,7 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $output */
         $output = $raw['output'];
+        $this->warnUnknownOptionKeys('output', $output, self::OUTPUT_KEYS);
 
         foreach (['directory', 'public_href', 'index_file'] as $key) {
             if (!isset($output[$key]) || !is_string($output[$key]) || trim($output[$key]) === '') {
@@ -210,6 +259,7 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $limits */
         $limits = $raw['limits'];
+        $this->warnUnknownOptionKeys('limits', $limits, self::LIMITS_KEYS);
 
         if (isset($limits['urls_per_file'])) {
             $value = $this->intValue($limits['urls_per_file'], 'limits.urls_per_file');
@@ -244,6 +294,7 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $sleep */
         $sleep = $raw['sleep'];
+        $this->warnUnknownOptionKeys('sleep', $sleep, self::SLEEP_KEYS);
 
         foreach (['between_sections', 'between_chunks'] as $key) {
             if (isset($sleep[$key])) {
@@ -269,6 +320,7 @@ final class ConfigValidator
 
         /** @var array<string, mixed> $rootPage */
         $rootPage = $raw['root_page'];
+        $this->warnUnknownOptionKeys('root_page', $rootPage, self::ROOT_PAGE_KEYS);
 
         if (isset($rootPage['enabled'])) {
             $this->boolValue($rootPage['enabled'], 'root_page.enabled');
@@ -316,6 +368,7 @@ final class ConfigValidator
      */
     private function validateDatabase(array $database): void
     {
+        $this->warnUnknownOptionKeys('database', $database, self::DATABASE_KEYS);
         $driver = $database['driver'] ?? DatabaseSettings::DEFAULT_DRIVER;
         if (!is_string($driver) || !in_array($driver, self::DB_DRIVERS, true)) {
             throw new ConfigException(
@@ -617,6 +670,19 @@ final class ConfigValidator
         $enclosure = $csv['enclosure'] ?? '"';
         if ($delimiter === $enclosure) {
             throw new ConfigException("Section '{$name}': CSV delimiter and enclosure must differ");
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @param array<int, string>   $allowed
+     */
+    private function warnUnknownOptionKeys(string $prefix, array $values, array $allowed): void
+    {
+        foreach ($values as $key => $value) {
+            if (!in_array((string)$key, $allowed, true)) {
+                $this->warnings[] = "Option '{$prefix}.{$key}' is unknown (ignored)";
+            }
         }
     }
 

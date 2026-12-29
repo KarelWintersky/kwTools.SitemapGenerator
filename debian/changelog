@@ -1,3 +1,12 @@
+kwsitemapgenerator (2.209.0) unstable; urgency=medium
+
+  * [*] README: актуализированы INI/схема/--config/ошибки секций, добавлена рекомендация по B-tree индексу, закрыт TODO
+  * [*] ConfigValidator: unknown keys в global/output/limits/sleep/database/root_page теперь дают warning; старые плоские ключи global — жёсткая ошибка с подсказкой
+  * [*] docs: README-EN-2_3_1 помечен как устаревший, README-BUILD/README-EN удалены; .github export-ignore; makefile dchv синхронизирован
+  * [*] тесты: unknown keys warnings и legacy global keys errors (231 тест, 671 проверка)
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 23:00:00 +0300
+
 kwsitemapgenerator (2.208.0) unstable; urgency=medium
 
   * [*] GlobalSettings разбит на DTO-блоки: OutputSettings, LimitsSettings, SleepSettings, RootPageSettings (GlobalSettings остаётся aggregate-фасадом)

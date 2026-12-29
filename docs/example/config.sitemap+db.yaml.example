@@ -1,14 +1,14 @@
-# Пример конфигурации Sitemap Generator 2.206.x (YAML)
+# Пример конфигурации Sitemap Generator 2.206+ (YAML)
 
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Глобальные настройки
 global:
   # URL сайта (домен, включая финальный слэш)
-  href: 'http://www.example.com/'
+  href: 'https://www.example.com/'
 
   # Вывод прогресса на экран: false - только с ключом --verbose, true - всегда
   verbose: false
 
-  # Запись лога работы в файл log_file (независимо от verbose/--verbose)
+  # Запись лога работы в файл log_file. Путь абсолютный или относительный (от конфига)
   logging: false
   # log_file: '/var/log/sitemapgenerator.log'
 
@@ -29,11 +29,11 @@ output:
   # Директория, куда записываются файлы сайтмапов
   directory: '/var/www/example.com/sitemaps/'
 
-  # URL (включая домен и финальный слэш) к промежуточным файлам сайтмапов
-  public_href: 'http://www.example.com/sitemaps/'
+  # URL (включая домен и финальный слэш) к секционным файлам сайтмапов.
+  public_href: 'https://www.example.com/sitemaps/'
 
   # Путь к основному (индексному) файлу сайтмапа.
-  # ТОЛЬКО здесь '$' (в т.ч. '$/...') означает путь от output.directory
+  # Здесь '$' (в т.ч. '$/...') означает путь от output.directory
   index_file: '$sitemap.xml'
 
   # Разделитель между корнем имени файла и его номером (по умолчанию '-')
@@ -46,7 +46,7 @@ output:
   # Формат даты: 'iso8601' (2004-12-23T18:00:15+00:00) или любой формат date() (например 'Y-m-d')
   date_format: 'iso8601'
 
-  # Single-file режим (один <urlset> в output.index_file; требует gzip: false и без state/ротации)
+  # Single-file режим (один <urlset> в output.index_file; требует gzip: false и отключенную state-ротацию)
   # single_file: false
 
 # [НЕОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Лимиты файлов sitemap
