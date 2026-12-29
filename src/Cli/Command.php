@@ -258,30 +258,30 @@ final class Command
             'State file: ' . $global->stateFile
             . (ConfigRules::isStateEnabled($config) ? ' (enabled)' : ' (disabled)')
         );
-        CLIConsole::say('Output directory: ' . $global->outputDirectory);
-        CLIConsole::say('Public href: ' . $global->outputPublicHref);
-        CLIConsole::say('Index file: ' . $global->outputIndexFile);
+        CLIConsole::say('Output directory: ' . $global->output->directory);
+        CLIConsole::say('Public href: ' . $global->output->publicHref);
+        CLIConsole::say('Index file: ' . $global->output->indexFile);
         CLIConsole::say(
             sprintf(
                 'Output: filename_separator=%s gzip=%s date_format=%s single_file=%s',
-                $global->outputFilenameSeparator,
-                $global->outputGzip ? 'true' : 'false',
-                $global->outputDateFormat,
-                $global->outputSingleFile ? 'true' : 'false'
+                $global->output->filenameSeparator,
+                $global->output->gzip ? 'true' : 'false',
+                $global->output->dateFormat,
+                $global->output->singleFile ? 'true' : 'false'
             )
         );
         CLIConsole::say(
             sprintf(
                 'Limits: urls_per_file=%d bytes_per_file=%d',
-                $global->urlsPerFile,
-                $global->bytesPerFile
+                $global->limits->urlsPerFile,
+                $global->limits->bytesPerFile
             )
         );
         CLIConsole::say(
             sprintf(
                 'Sleep: between_sections=%d between_chunks=%d',
-                $global->sleepBetweenSections,
-                $global->sleepBetweenChunks
+                $global->sleep->betweenSections,
+                $global->sleep->betweenChunks
             )
         );
         CLIConsole::say(
@@ -295,8 +295,8 @@ final class Command
         CLIConsole::say(
             sprintf(
                 'Root page: enabled=%s file_prefix=%s',
-                $global->rootPageEnabled ? 'true' : 'false',
-                $global->rootPageFilePrefix
+                $global->rootPage->enabled ? 'true' : 'false',
+                $global->rootPage->filePrefix
             )
         );
 

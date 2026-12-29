@@ -40,9 +40,9 @@ final class SingleFileGenerator
             $saver = new SingleFileSaver(
                 outputPath: $outputPath,
                 domain: $global->href,
-                dateFormat: $global->outputDateFormat,
-                maxLinks: $global->urlsPerFile,
-                maxSize: $global->bytesPerFile,
+                dateFormat: $global->output->dateFormat,
+                maxLinks: $global->limits->urlsPerFile,
+                maxSize: $global->limits->bytesPerFile,
             );
 
             $total = 0;
@@ -50,7 +50,7 @@ final class SingleFileGenerator
             foreach ($sections as $section) {
                 $this->messenger->info("<font color='yellow'>[{$section->name}]</font>");
 
-                $provider = $this->createProvider($section, $global->sleepBetweenChunks);
+                $provider = $this->createProvider($section, $global->sleep->betweenChunks);
                 $count = 0;
                 $start = microtime(true);
 
@@ -80,7 +80,7 @@ final class SingleFileGenerator
 
                 $sleepAfterSection = $section->sleep !== null && $section->sleep->betweenSections !== null
                     ? $section->sleep->betweenSections
-                    : $global->sleepBetweenSections;
+                    : $global->sleep->betweenSections;
                 if ($sleepAfterSection > 0) {
                     $this->messenger->info("  ...Sleeping for {$sleepAfterSection} ms.");
                     usleep($sleepAfterSection * 1000);
@@ -111,11 +111,11 @@ final class SingleFileGenerator
     {
         $sections = $this->config->sections;
 
-        if ($this->config->global->rootPageEnabled) {
+        if ($this->config->global->rootPage->enabled) {
             $sections[] = Section::fromArray('root', [
                 'enabled' => 1,
                 'source' => Section::SOURCE_ROOT,
-                'radical' => $this->config->global->rootPageFilePrefix,
+                'radical' => $this->config->global->rootPage->filePrefix,
                 'url' => [
                     'location' => '%s',
                     'priority' => 1,
@@ -164,7 +164,7 @@ final class SingleFileGenerator
                     "Section [{$section->name}] uses SQL source but no database connection available"
                 ),
                 section: $section,
-                limitUrls: $this->config->global->urlsPerFile,
+                limitUrls: $this->config->global->limits->urlsPerFile,
                 sleepBetweenChunks: $section->sleep !== null && $section->sleep->betweenChunks !== null
                     ? $section->sleep->betweenChunks
                     : $globalSleepChunks,
@@ -188,11 +188,11 @@ final class SingleFileGenerator
 
     private function resolveIndexPath(): string
     {
-        $mainindex = $this->config->global->outputIndexFile;
+        $mainindex = $this->config->global->output->indexFile;
         if (str_starts_with($mainindex, '$')) {
             $mainindex = str_replace(
                 '$',
-                rtrim($this->config->global->outputDirectory, '/\\') . '/',
+                rtrim($this->config->global->output->directory, '/\\') . '/',
                 $mainindex
             );
         }

@@ -52,18 +52,18 @@ final class ExampleSchemeTest extends TestCase
 
         self::assertFalse($global->verbose);
         self::assertFalse($global->logging);
-        self::assertTrue($global->outputGzip);
-        self::assertSame('iso8601', $global->outputDateFormat);
-        self::assertSame('-', $global->outputFilenameSeparator);
-        self::assertSame(50000, $global->urlsPerFile);
-        self::assertSame(52428800, $global->bytesPerFile);
+        self::assertTrue($global->output->gzip);
+        self::assertSame('iso8601', $global->output->dateFormat);
+        self::assertSame('-', $global->output->filenameSeparator);
+        self::assertSame(50000, $global->limits->urlsPerFile);
+        self::assertSame(52428800, $global->limits->bytesPerFile);
         self::assertSame(0, $global->suffixWidth);
         self::assertSame(0, $global->offset);
         self::assertSame(0, $global->limit);
         self::assertSame(1, $global->startingSuffix);
         self::assertSame(0, $global->refreshInterval);
-        self::assertTrue($global->rootPageEnabled);
-        self::assertSame('root', $global->rootPageFilePrefix);
+        self::assertTrue($global->rootPage->enabled);
+        self::assertSame('root', $global->rootPage->filePrefix);
         self::assertNotNull($config->database);
         self::assertSame('mysql', $config->database->driver);
         self::assertSame('auto', $config->database->sqlFetchMode);

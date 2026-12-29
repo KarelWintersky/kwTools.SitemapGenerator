@@ -50,7 +50,7 @@ final class Generator
         $lock = $this->acquireLock();
 
         try {
-            if ($this->config->global->outputSingleFile) {
+            if ($this->config->global->output->singleFile) {
                 if ($this->sectionsFilter !== null || $this->forceSections !== null) {
                     throw new SitemapGeneratorException(
                         'output.single_file cannot be combined with --sections or --force-section'
@@ -210,11 +210,11 @@ final class Generator
 
     private function resolveMainindexPath(): string
     {
-        $mainindex = $this->config->global->outputIndexFile;
+        $mainindex = $this->config->global->output->indexFile;
         if (str_starts_with($mainindex, '$')) {
             $mainindex = str_replace(
                 '$',
-                rtrim($this->config->global->outputDirectory, '/\\') . '/',
+                rtrim($this->config->global->output->directory, '/\\') . '/',
                 $mainindex
             );
         }
@@ -245,7 +245,7 @@ final class Generator
 
     private function effectiveStorageDir(Section $section): string
     {
-        return rtrim($section->sitemapsStorage ?? $this->config->global->outputDirectory, '/\\');
+        return rtrim($section->sitemapsStorage ?? $this->config->global->output->directory, '/\\');
     }
 
     /**
@@ -311,18 +311,18 @@ final class Generator
             'url_priority' => $section->url->priority,
             'url_changefreq' => $section->url->changefreq,
             'lastmod' => $section->lastmod,
-            'storage' => $section->sitemapsStorage ?? $global->outputDirectory,
+            'storage' => $section->sitemapsStorage ?? $global->output->directory,
             'site_href' => $section->siteHref ?? $global->href,
-            'use_gzip' => $section->useGzip ?? $global->outputGzip,
+            'use_gzip' => $section->useGzip ?? $global->output->gzip,
             'filename_mask' => $section->filenameMask,
             'suffix_width' => $section->suffixWidth ?? $global->suffixWidth,
             'offset' => $this->effectiveOffset($section),
             'limit' => $this->effectiveLimit($section),
             'starting_suffix' => $this->effectiveStartingSuffix($section),
-            'urls_per_file' => $global->urlsPerFile,
-            'bytes_per_file' => $global->bytesPerFile,
-            'date_format' => $global->outputDateFormat,
-            'separator' => $global->outputFilenameSeparator,
+            'urls_per_file' => $global->limits->urlsPerFile,
+            'bytes_per_file' => $global->limits->bytesPerFile,
+            'date_format' => $global->output->dateFormat,
+            'separator' => $global->output->filenameSeparator,
         ];
 
         return hash(
@@ -439,7 +439,7 @@ final class Generator
     private function acquireLock()
     {
         $lockPath = rtrim(sys_get_temp_dir(), '/\\')
-            . '/sitemapgenerator-' . md5($this->config->global->outputIndexFile) . '.lock';
+            . '/sitemapgenerator-' . md5($this->config->global->output->indexFile) . '.lock';
 
         $handle = @fopen($lockPath, 'c');
         if ($handle === false) {
@@ -482,7 +482,7 @@ final class Generator
         $candidates = $oldState !== null ? $oldState->fileNames() : [];
         if ($oldState === null) {
             $mask = $section->filenameMask
-                ?? ($section->radical . $global->outputFilenameSeparator . '%s');
+                ?? ($section->radical . $global->output->filenameSeparator . '%s');
             $pattern = '/^' . str_replace('%s', '\d+', preg_quote($mask, '/')) . '\.xml(?:\.gz)?$/';
 
             $entries = @scandir($storageDir);
@@ -514,11 +514,11 @@ final class Generator
     {
         $sections = $this->config->sections;
 
-        if ($this->config->global->rootPageEnabled) {
+        if ($this->config->global->rootPage->enabled) {
             $sections[] = Section::fromArray('root', [
                 'enabled' => 1,
                 'source' => Section::SOURCE_ROOT,
-                'radical' => $this->config->global->rootPageFilePrefix,
+                'radical' => $this->config->global->rootPage->filePrefix,
                 'url' => [
                     'location' => '%s',
                     'priority' => 1,
@@ -618,22 +618,22 @@ final class Generator
         $global = $this->config->global;
 
         $saver = new SitemapFileSaver(
-            storagePath: $section->sitemapsStorage ?? $global->outputDirectory,
+            storagePath: $section->sitemapsStorage ?? $global->output->directory,
             domain: $section->siteHref ?? $global->href,
             name: $section->radical,
-            separator: $global->outputFilenameSeparator,
+            separator: $global->output->filenameSeparator,
             priority: $section->url->priority,
             changefreq: $section->url->changefreq,
-            useGzip: $section->useGzip ?? $global->outputGzip,
-            maxSize: $global->bytesPerFile,
-            maxLinks: $global->urlsPerFile,
-            dateFormat: $global->outputDateFormat,
+            useGzip: $section->useGzip ?? $global->output->gzip,
+            maxSize: $global->limits->bytesPerFile,
+            maxLinks: $global->limits->urlsPerFile,
+            dateFormat: $global->output->dateFormat,
             filenameMask: $section->filenameMask,
             suffixWidth: $section->suffixWidth ?? $global->suffixWidth,
             startingSuffix: $this->effectiveStartingSuffix($section),
         );
 
-        $provider = $this->createProvider($section, $global->sleepBetweenChunks, $global->sleepBetweenSections);
+        $provider = $this->createProvider($section, $global->sleep->betweenChunks, $global->sleep->betweenSections);
 
         $count = 0;
         $start = microtime(true);
@@ -663,7 +663,7 @@ final class Generator
 
         $sleepAfterSection = $section->sleep !== null && $section->sleep->betweenSections !== null
             ? $section->sleep->betweenSections
-            : $global->sleepBetweenSections;
+            : $global->sleep->betweenSections;
         if ($sleepAfterSection > 0) {
             $this->messenger->info("  ...Sleeping for {$sleepAfterSection} ms.");
             usleep($sleepAfterSection * 1000);
@@ -682,7 +682,7 @@ final class Generator
                     "Section [{$section->name}] uses SQL source but no database connection available"
                 ),
                 section: $section,
-                limitUrls: $this->config->global->urlsPerFile,
+                limitUrls: $this->config->global->limits->urlsPerFile,
                 sleepBetweenChunks: $section->sleep !== null && $section->sleep->betweenChunks !== null
                     ? $section->sleep->betweenChunks
                     : $globalSleepChunks,
@@ -708,10 +708,10 @@ final class Generator
         $global = $this->config->global;
 
         SitemapIndexWriter::write(
-            wwwLocation: $global->outputPublicHref,
+            wwwLocation: $global->output->publicHref,
             fsIndexLocation: $this->resolveMainindexPath(),
             files: $indexOfSitemapFiles,
-            dateFormat: $global->outputDateFormat,
+            dateFormat: $global->output->dateFormat,
         );
 
         $this->messenger->info("+ Generated sitemap index (".count($indexOfSitemapFiles)." files).");

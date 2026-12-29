@@ -22,4 +22,17 @@ final class SleepSettings
             betweenChunks: isset($raw['between_chunks']) ? (int)$raw['between_chunks'] : null,
         );
     }
+
+    /**
+     * Глобальные паузы: отсутствующие значения равны 0.
+     *
+     * @param array<string, mixed> $raw
+     */
+    public static function fromGlobalArray(array $raw): self
+    {
+        return new self(
+            betweenSections: (int)($raw['between_sections'] ?? 0),
+            betweenChunks: (int)($raw['between_chunks'] ?? 0),
+        );
+    }
 }

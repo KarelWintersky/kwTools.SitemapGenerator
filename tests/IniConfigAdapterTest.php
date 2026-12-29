@@ -74,18 +74,18 @@ INI;
         self::assertSame('https://example.test/', $global->href);
         self::assertFalse($global->verbose);
         self::assertFalse($global->logging);
-        self::assertSame($dir . '/out/', $global->outputDirectory);
-        self::assertSame('https://example.test/sitemaps/', $global->outputPublicHref);
-        self::assertSame('$sitemap.xml', $global->outputIndexFile);
-        self::assertSame('_', $global->outputFilenameSeparator);
-        self::assertFalse($global->outputGzip);
-        self::assertSame('iso8601', $global->outputDateFormat);
-        self::assertSame(100, $global->urlsPerFile);
-        self::assertSame(50000000, $global->bytesPerFile);
-        self::assertSame(10, $global->sleepBetweenSections);
-        self::assertSame(20, $global->sleepBetweenChunks);
-        self::assertTrue($global->rootPageEnabled);
-        self::assertSame('home', $global->rootPageFilePrefix);
+        self::assertSame($dir . '/out/', $global->output->directory);
+        self::assertSame('https://example.test/sitemaps/', $global->output->publicHref);
+        self::assertSame('$sitemap.xml', $global->output->indexFile);
+        self::assertSame('_', $global->output->filenameSeparator);
+        self::assertFalse($global->output->gzip);
+        self::assertSame('iso8601', $global->output->dateFormat);
+        self::assertSame(100, $global->limits->urlsPerFile);
+        self::assertSame(50000000, $global->limits->bytesPerFile);
+        self::assertSame(10, $global->sleep->betweenSections);
+        self::assertSame(20, $global->sleep->betweenChunks);
+        self::assertTrue($global->rootPage->enabled);
+        self::assertSame('home', $global->rootPage->filePrefix);
         self::assertNotNull($config->database);
         self::assertSame('sqlite', $config->database->driver);
         self::assertSame('stream', $config->database->sqlFetchMode);
@@ -116,14 +116,14 @@ INI;
 
         self::assertTrue($global->verbose);
         self::assertFalse($global->logging);
-        self::assertTrue($global->outputGzip);
-        self::assertSame('Y-m-d', $global->outputDateFormat);
-        self::assertSame('-', $global->outputFilenameSeparator);
-        self::assertSame(50000, $global->urlsPerFile);
-        self::assertSame(50000000, $global->bytesPerFile);
-        self::assertSame(0, $global->sleepBetweenSections);
-        self::assertSame(0, $global->sleepBetweenChunks);
-        self::assertFalse($global->rootPageEnabled);
+        self::assertTrue($global->output->gzip);
+        self::assertSame('Y-m-d', $global->output->dateFormat);
+        self::assertSame('-', $global->output->filenameSeparator);
+        self::assertSame(50000, $global->limits->urlsPerFile);
+        self::assertSame(50000000, $global->limits->bytesPerFile);
+        self::assertSame(0, $global->sleep->betweenSections);
+        self::assertSame(0, $global->sleep->betweenChunks);
+        self::assertFalse($global->rootPage->enabled);
         self::assertNull($config->database);
         self::assertSame([], $config->validationWarnings);
     }
@@ -152,8 +152,8 @@ filename = 'pages.txt'
 url_location = 'pages/%s/'
 INI;
             $config = ConfigLoader::load($this->writeIni($dir, $ini));
-            self::assertSame($enabled, $config->global->rootPageEnabled, "include_root_page={$value}");
-            self::assertSame($prefix, $config->global->rootPageFilePrefix, "include_root_page={$value}");
+            self::assertSame($enabled, $config->global->rootPage->enabled, "include_root_page={$value}");
+            self::assertSame($prefix, $config->global->rootPage->filePrefix, "include_root_page={$value}");
         }
     }
 

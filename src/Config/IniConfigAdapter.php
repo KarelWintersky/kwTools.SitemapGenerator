@@ -135,7 +135,7 @@ final class IniConfigAdapter
         $consumed = [];
 
         $out = [];
-        foreach (['enabled', 'source', 'radical', 'filename_mask', 'suffix_width', 'starting_suffix', 'refresh_interval', 'lastmod', 'use_gzip', 'sitemaps_storage', 'site_href', 'sitehref'] as $key) {
+        foreach (['enabled', 'source', 'radical', 'filename_mask', 'suffix_width', 'starting_suffix', 'refresh_interval', 'lastmod', 'use_gzip', 'sitemaps_storage', 'site_href'] as $key) {
             if (array_key_exists($key, $values)) {
                 $out[$key] = $values[$key];
                 $consumed[$key] = true;

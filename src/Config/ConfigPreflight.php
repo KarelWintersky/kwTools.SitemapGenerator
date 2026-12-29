@@ -16,11 +16,11 @@ final class ConfigPreflight
     {
         $global = $config->global;
 
-        $this->ensureWritableDirectory($global->outputDirectory, 'output.directory');
+        $this->ensureWritableDirectory($global->output->directory, 'output.directory');
 
-        $indexFilePath = $global->outputIndexFile;
+        $indexFilePath = $global->output->indexFile;
         if (str_starts_with($indexFilePath, '$')) {
-            $indexFilePath = str_replace('$', rtrim($global->outputDirectory, '/\\') . '/', $indexFilePath);
+            $indexFilePath = str_replace('$', rtrim($global->output->directory, '/\\') . '/', $indexFilePath);
         }
         if (is_dir($indexFilePath)) {
             throw new ConfigException("Path for 'output.index_file' is a directory: {$indexFilePath}");

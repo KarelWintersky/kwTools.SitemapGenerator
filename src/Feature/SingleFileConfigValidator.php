@@ -49,6 +49,7 @@ final class SingleFileConfigValidator
         'filename' => 'file.path',
         'sleep_between_sections' => 'sleep.between_sections',
         'sleep_between_chunks' => 'sleep.between_chunks',
+        'sitehref' => 'site_href',
     ];
 
     /**

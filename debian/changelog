@@ -1,3 +1,11 @@
+kwsitemapgenerator (2.208.0) unstable; urgency=medium
+
+  * [*] GlobalSettings разбит на DTO-блоки: OutputSettings, LimitsSettings, SleepSettings, RootPageSettings (GlobalSettings остаётся aggregate-фасадом)
+  * [*] удалён legacy-алиас section sitehref — теперь жёсткая ошибка с подсказкой использовать site_href
+  * [*] актуализирован TODO.md, обновлены тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 22:00:00 +0300
+
 kwsitemapgenerator (2.207.0) unstable; urgency=medium
 
   * [*] CLI: поддержка --config /path, --sections value, --force-section value без знака '=' (форма с '=' сохранена)

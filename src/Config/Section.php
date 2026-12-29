@@ -59,7 +59,7 @@ final class Section
      */
     public static function fromArray(string $name, array $raw): self
     {
-        $siteHref = $raw['site_href'] ?? $raw['sitehref'] ?? null;
+        $siteHref = $raw['site_href'] ?? null;
         $source = (string)($raw['source'] ?? '');
         $isCsv = $source === self::SOURCE_CSV;
 

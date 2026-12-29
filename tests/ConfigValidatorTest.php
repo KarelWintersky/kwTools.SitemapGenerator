@@ -108,8 +108,8 @@ final class ConfigValidatorTest extends TestCase
     {
         $config = ConfigLoader::load(dirname(__DIR__) . '/docs/example/config.single-file.yaml.example');
 
-        self::assertTrue($config->global->outputSingleFile);
-        self::assertFalse($config->global->outputGzip);
+        self::assertTrue($config->global->output->singleFile);
+        self::assertFalse($config->global->output->gzip);
         self::assertCount(3, $config->sections);
         self::assertSame([], $config->validationWarnings);
     }
@@ -135,20 +135,20 @@ final class ConfigValidatorTest extends TestCase
         self::assertSame('', $global->logFile);
         self::assertSame($configPath . '.state.json', $global->stateFile);
         self::assertFalse($global->stateFileExplicit);
-        self::assertSame('-', $global->outputFilenameSeparator);
-        self::assertTrue($global->outputGzip);
-        self::assertSame('iso8601', $global->outputDateFormat);
-        self::assertSame(50000, $global->urlsPerFile);
-        self::assertSame(52428800, $global->bytesPerFile);
-        self::assertSame(0, $global->sleepBetweenSections);
-        self::assertSame(0, $global->sleepBetweenChunks);
+        self::assertSame('-', $global->output->filenameSeparator);
+        self::assertTrue($global->output->gzip);
+        self::assertSame('iso8601', $global->output->dateFormat);
+        self::assertSame(50000, $global->limits->urlsPerFile);
+        self::assertSame(52428800, $global->limits->bytesPerFile);
+        self::assertSame(0, $global->sleep->betweenSections);
+        self::assertSame(0, $global->sleep->betweenChunks);
         self::assertSame(0, $global->suffixWidth);
         self::assertSame(0, $global->offset);
         self::assertSame(0, $global->limit);
         self::assertSame(1, $global->startingSuffix);
         self::assertSame(0, $global->refreshInterval);
-        self::assertFalse($global->rootPageEnabled);
-        self::assertSame('root', $global->rootPageFilePrefix);
+        self::assertFalse($global->rootPage->enabled);
+        self::assertSame('root', $global->rootPage->filePrefix);
     }
 
     public function testNewOptionsAreParsed(): void
@@ -199,19 +199,19 @@ final class ConfigValidatorTest extends TestCase
         self::assertTrue($global->verbose);
         self::assertTrue($global->logging);
         self::assertSame('/tmp/sitemap.log', $global->logFile);
-        self::assertSame('_', $global->outputFilenameSeparator);
-        self::assertFalse($global->outputGzip);
-        self::assertSame('Y-m-d H:i', $global->outputDateFormat);
-        self::assertSame(1000, $global->urlsPerFile);
-        self::assertSame(2 * 1024 * 1024, $global->bytesPerFile);
-        self::assertSame(100, $global->sleepBetweenSections);
-        self::assertSame(200, $global->sleepBetweenChunks);
+        self::assertSame('_', $global->output->filenameSeparator);
+        self::assertFalse($global->output->gzip);
+        self::assertSame('Y-m-d H:i', $global->output->dateFormat);
+        self::assertSame(1000, $global->limits->urlsPerFile);
+        self::assertSame(2 * 1024 * 1024, $global->limits->bytesPerFile);
+        self::assertSame(100, $global->sleep->betweenSections);
+        self::assertSame(200, $global->sleep->betweenChunks);
         self::assertSame(5, $global->offset);
         self::assertSame(500, $global->limit);
         self::assertSame(2, $global->suffixWidth);
         self::assertSame(600, $global->refreshInterval);
-        self::assertTrue($global->rootPageEnabled);
-        self::assertSame('main', $global->rootPageFilePrefix);
+        self::assertTrue($global->rootPage->enabled);
+        self::assertSame('main', $global->rootPage->filePrefix);
 
         self::assertSame(3, $section->suffixWidth);
         self::assertSame(0, $section->startingSuffix);
@@ -229,14 +229,14 @@ final class ConfigValidatorTest extends TestCase
         file_put_contents($configPath, Yaml::dump($config, 10));
 
         $loaded = ConfigLoader::load($configPath);
-        self::assertFalse($loaded->global->outputGzip);
+        self::assertFalse($loaded->global->output->gzip);
         self::assertNotEmpty($loaded->validationWarnings);
         self::assertStringContainsString('output.use_gzip', $loaded->validationWarnings[0]);
 
         $config['output']['gzip'] = true;
         file_put_contents($configPath, Yaml::dump($config, 10));
         $loaded = ConfigLoader::load($configPath);
-        self::assertTrue($loaded->global->outputGzip);
+        self::assertTrue($loaded->global->output->gzip);
         self::assertNotEmpty($loaded->validationWarnings);
     }
 
@@ -786,5 +786,14 @@ final class ConfigValidatorTest extends TestCase
 
         self::assertTrue(array_filter($warnings, static fn(string $w): bool => str_contains($w, "unknown option 'foo'")) !== []);
         self::assertTrue(array_filter($warnings, static fn(string $w): bool => str_contains($w, "unknown option 'url.baz'")) !== []);
+    }
+
+    public function testLegacySitehrefAliasIsRejected(): void
+    {
+        $config = $this->baseConfig(['sitehref' => 'http://other.test/']);
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Section 'pages': option 'sitehref' is not allowed, use 'site_href'");
+        (new ConfigValidator())->validate($config);
     }
 }

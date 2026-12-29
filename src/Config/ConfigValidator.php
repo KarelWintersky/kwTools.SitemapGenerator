@@ -18,7 +18,7 @@ final class ConfigValidator
 
     private const SECTION_TOP_KEYS = [
         'enabled', 'source', 'radical', 'filename_mask', 'suffix_width', 'starting_suffix',
-        'refresh_interval', 'lastmod', 'use_gzip', 'sitemaps_storage', 'site_href', 'sitehref',
+        'refresh_interval', 'lastmod', 'use_gzip', 'sitemaps_storage', 'site_href',
         'url', 'sql', 'csv', 'file', 'sleep',
     ];
 
@@ -43,6 +43,7 @@ final class ConfigValidator
         'filename' => 'file.path',
         'sleep_between_sections' => 'sleep.between_sections',
         'sleep_between_chunks' => 'sleep.between_chunks',
+        'sitehref' => 'site_href',
     ];
 
     /** @var array<int, string> */

@@ -223,6 +223,6 @@ final class SingleFileConfigValidatorTest extends TestCase
 
         $loaded = ConfigLoader::load($configPath);
 
-        self::assertFalse($loaded->global->outputSingleFile);
+        self::assertFalse($loaded->global->output->singleFile);
     }
 }

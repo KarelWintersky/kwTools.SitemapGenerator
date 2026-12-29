@@ -23,7 +23,7 @@ final class ConfigRules
             }
         }
 
-        if ($config->global->rootPageEnabled && $config->global->refreshInterval > 0) {
+        if ($config->global->rootPage->enabled && $config->global->refreshInterval > 0) {
             return true;
         }
 
