@@ -10,11 +10,19 @@ final class Messenger
 {
     private bool $logWriteErrorReported = false;
 
+    /** @var resource|null */
+    private $errorStream;
+
+    /**
+     * @param resource|null $errorStream поток для warning/error (по умолчанию STDERR)
+     */
     public function __construct(
         private readonly bool $verbose,
         private readonly bool $logging = false,
         private readonly string $logFile = '',
+        $errorStream = null,
     ) {
+        $this->errorStream = is_resource($errorStream) ? $errorStream : null;
     }
 
     public function isVerbose(): bool
@@ -66,7 +74,7 @@ final class Messenger
     private function writeStderr(string $level, string $message): void
     {
         $text = trim(strip_tags($message));
-        fwrite(STDERR, "[{$level}] {$text}" . PHP_EOL);
+        fwrite($this->errorStream ?? STDERR, "[{$level}] {$text}" . PHP_EOL);
     }
 
     private function log(string $level, string $message): void

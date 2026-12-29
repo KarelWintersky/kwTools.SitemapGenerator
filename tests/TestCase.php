@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arris\SitemapGenerator\Tests;
 
+use Arris\SitemapGenerator\Output\Messenger;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -18,6 +19,15 @@ abstract class TestCase extends BaseTestCase
         }
         $this->tempDirs = [];
         parent::tearDown();
+    }
+
+    protected function quietMessenger(): Messenger
+    {
+        $stream = fopen('php://memory', 'w');
+        if ($stream === false) {
+            throw new \RuntimeException('Cannot open memory stream');
+        }
+        return new Messenger(false, errorStream: $stream);
     }
 
     protected function createTempDir(): string

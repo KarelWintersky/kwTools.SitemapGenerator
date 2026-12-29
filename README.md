@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.212.1 UNSTABLE
+Version 2.212.2 UNSTABLE
 
 # Установка
 

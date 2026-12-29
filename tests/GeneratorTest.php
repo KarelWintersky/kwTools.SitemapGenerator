@@ -146,7 +146,7 @@ YAML;
         file_put_contents($out . '/sitemap.xml', 'existing-index');
 
         $config = ConfigLoader::load($configPath);
-        (new Generator($config, new Messenger(false), ['nonexistent']))->generate();
+        (new Generator($config, $this->quietMessenger(), ['nonexistent']))->generate();
 
         self::assertSame('existing-index', file_get_contents($out . '/sitemap.xml'));
     }
@@ -436,7 +436,7 @@ YAML;
         unlink($dir . '/pages.txt');
 
         try {
-            (new Generator(ConfigLoader::load($configPath), new Messenger(false), null, true))->generate();
+            (new Generator(ConfigLoader::load($configPath), $this->quietMessenger(), null, true))->generate();
             self::fail('Expected SitemapGeneratorException');
         } catch (SitemapGeneratorException $e) {
             self::assertStringContainsString('[pages]', $e->getMessage());
@@ -738,7 +738,7 @@ YAML;
         file_put_contents($dir . '/other.txt', "changed\n");
 
         try {
-            (new Generator(ConfigLoader::load($configPath), new Messenger(false), null, true))->generate();
+            (new Generator(ConfigLoader::load($configPath), $this->quietMessenger(), null, true))->generate();
             self::fail('Expected SitemapGeneratorException');
         } catch (SitemapGeneratorException $e) {
             self::assertStringContainsString('[pages]', $e->getMessage());

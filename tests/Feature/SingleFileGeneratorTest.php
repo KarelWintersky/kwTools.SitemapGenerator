@@ -189,7 +189,7 @@ final class SingleFileGeneratorTest extends TestCase
         mkdir($dir . '/out');
         file_put_contents($dir . '/out/sitemap.xml', 'OLD-INDEX');
 
-        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        (new Generator(ConfigLoader::load($configPath), $this->quietMessenger()))->generate();
 
         self::assertSame('OLD-INDEX', (string)file_get_contents($dir . '/out/sitemap.xml'));
     }

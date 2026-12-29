@@ -3,7 +3,7 @@
     "description": "Arris Sitemap Generator - configurable XML sitemaps generator",
     "type": "project",
     "license": "MIT",
-    "version": "2.212.1",
+    "version": "2.212.2",
     "authors": [
         {
             "name": "Karel Wintersky",
