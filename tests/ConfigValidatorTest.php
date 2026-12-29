@@ -6,6 +6,7 @@ namespace Arris\SitemapGenerator\Tests;
 
 use Arris\SitemapGenerator\Config\ConfigLoader;
 use Arris\SitemapGenerator\Config\ConfigValidator;
+use Arris\SitemapGenerator\Config\GlobalSettings;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Yaml\Yaml;
@@ -854,5 +855,48 @@ final class ConfigValidatorTest extends TestCase
                 self::assertStringContainsString("Option '{$key}' is no longer supported (removed)", $e->getMessage());
             }
         }
+    }
+
+    public function testTransactionalAcceptsBoolAndStringFormsAndRejectsOthers(): void
+    {
+        $cases = [
+            [false, 'none'],
+            [true, 'full'],
+            ['none', 'none'],
+            ['partial', 'partial'],
+            ['full', 'full'],
+        ];
+
+        foreach ($cases as [$input, $expected]) {
+            $raw = $this->baseConfig([], ['global' => ['transactional' => $input]]);
+            (new ConfigValidator())->validate($raw);
+            $global = GlobalSettings::fromArray($raw, '/tmp/config.yaml');
+            self::assertSame($expected, $global->transactional);
+        }
+
+        foreach (['strict', 'partial ', 1, null, ['full']] as $invalid) {
+            $raw = $this->baseConfig([], ['global' => ['transactional' => $invalid]]);
+            try {
+                (new ConfigValidator())->validate($raw);
+                self::fail('Expected ConfigException for invalid transactional value');
+            } catch (ConfigException $e) {
+                self::assertStringContainsString('global.transactional', $e->getMessage());
+            }
+        }
+    }
+
+    public function testTransactionalWarnsWhenSingleFileIsEnabled(): void
+    {
+        $raw = $this->baseConfig([], [
+            'global' => ['transactional' => true],
+            'output' => ['gzip' => false, 'single_file' => true],
+        ]);
+
+        $validator = new ConfigValidator();
+        $validator->validate($raw);
+        self::assertStringContainsString(
+            "Option 'global.transactional' is ignored when 'output.single_file' is true",
+            implode("\n", $validator->getWarnings())
+        );
     }
 }

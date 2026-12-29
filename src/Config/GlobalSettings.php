@@ -29,6 +29,8 @@ final class GlobalSettings
     public const DEFAULT_GZIP = true;
     public const DEFAULT_SLEEP = 0;
     public const DEFAULT_SINGLE_FILE = false;
+    public const DEFAULT_TRANSACTIONAL = 'none';
+    public const TRANSACTIONAL_VALUES = ['none', 'partial', 'full'];
 
     public function __construct(
         public readonly string $href,
@@ -46,6 +48,7 @@ final class GlobalSettings
         public readonly int $limit,
         public readonly int $startingSuffix,
         public readonly int $refreshInterval,
+        public readonly string $transactional = self::DEFAULT_TRANSACTIONAL,
     ) {
     }
 
@@ -77,6 +80,11 @@ final class GlobalSettings
             ? Duration::parse($global['refresh_interval'], 'global.refresh_interval')
             : self::DEFAULT_REFRESH_INTERVAL;
 
+        $transactional = $global['transactional'] ?? self::DEFAULT_TRANSACTIONAL;
+        if (is_bool($transactional)) {
+            $transactional = $transactional ? 'full' : 'none';
+        }
+
         return new self(
             href: (string)($global['href'] ?? ''),
             verbose: (bool)($global['verbose'] ?? self::DEFAULT_VERBOSE),
@@ -93,6 +101,7 @@ final class GlobalSettings
             limit: (int)($global['limit'] ?? self::DEFAULT_LIMIT),
             startingSuffix: (int)($global['starting_suffix'] ?? self::DEFAULT_STARTING_SUFFIX),
             refreshInterval: $refreshInterval,
+            transactional: (string)$transactional,
         );
     }
 

@@ -18,7 +18,7 @@ final class ConfigValidator
 
     private const GLOBAL_KEYS = [
         'href', 'verbose', 'logging', 'log_file', 'state_file', 'suffix_width',
-        'offset', 'limit', 'starting_suffix', 'refresh_interval',
+        'offset', 'limit', 'starting_suffix', 'refresh_interval', 'transactional',
     ];
 
     private const GLOBAL_LEGACY_KEYS = [
@@ -104,6 +104,14 @@ final class ConfigValidator
         $this->validateLimits($raw);
         $this->validateSleep($raw);
         $this->validateRootPage($raw);
+
+        $transactional = $raw['global']['transactional'] ?? false;
+        if (is_bool($transactional)) {
+            $transactional = $transactional ? 'full' : 'none';
+        }
+        if ((bool)($raw['output']['single_file'] ?? false) && $transactional !== 'none') {
+            $this->warnings[] = "Option 'global.transactional' is ignored when 'output.single_file' is true";
+        }
 
         if ((bool)($raw['output']['single_file'] ?? false)) {
             SingleFileConfigValidator::validate($raw);
@@ -197,6 +205,18 @@ final class ConfigValidator
             && (!is_string($global['state_file']) || trim($global['state_file']) === '')
         ) {
             throw new ConfigException("Option 'global.state_file' must be a non-empty string");
+        }
+
+        if (array_key_exists('transactional', $global)) {
+            $value = $global['transactional'];
+            $valid = is_bool($value)
+                || (is_string($value) && in_array($value, GlobalSettings::TRANSACTIONAL_VALUES, true));
+            if (!$valid) {
+                throw new ConfigException(
+                    "Option 'global.transactional' must be false, true, or one of: "
+                    . implode(', ', GlobalSettings::TRANSACTIONAL_VALUES)
+                );
+            }
         }
 
         $this->validateNumericOptions($global, 'global');

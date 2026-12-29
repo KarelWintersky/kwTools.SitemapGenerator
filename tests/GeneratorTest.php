@@ -595,4 +595,179 @@ YAML;
         self::assertStringNotContainsString('<changefreq>', $xml);
         self::assertStringNotContainsString('<priority>', $xml);
     }
+
+    private function writeTransactionalCsvConfig(string $dir, string $transactional = 'full'): string
+    {
+        $config = <<<YAML
+global:
+  href: 'http://example.test/'
+  refresh_interval: '24h'
+  transactional: '{$transactional}'
+output:
+  directory: '{$dir}/out/'
+  public_href: 'http://example.test/sitemaps/'
+  index_file: '\$sitemap.xml'
+  gzip: false
+  date_format: 'iso8601'
+limits:
+  urls_per_file: 2
+  bytes_per_file: 50m
+sections:
+  products:
+    source: 'csv'
+    radical: 'products'
+    lastmod: '2024-01-01 10:00:00'
+    csv:
+      path: 'data.csv'
+      data_id: 'slug'
+      data_lastmod: 'date'
+    url:
+      location: 'products/%s/'
+YAML;
+        $path = $dir . '/config.yaml';
+        file_put_contents($path, $config);
+        return $path;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function stagingEntries(string $dir): array
+    {
+        $entries = glob($dir . '/.sitemap-tmp-*');
+        return $entries === false ? [] : $entries;
+    }
+
+    public function testTransactionalFullSuccessReplacesFilesIndexStateAndCleansStaging(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeRotationConfig($dir);
+        $configText = str_replace(
+            "  refresh_interval: '24h'\n",
+            "  refresh_interval: '24h'\n  transactional: 'full'\n",
+            (string)file_get_contents($configPath)
+        );
+        $configText = str_replace(
+            "\nsections:",
+            "\nlimits:\n  urls_per_file: 2\n  bytes_per_file: 50m\nsections:",
+            $configText
+        );
+        file_put_contents($configPath, $configText);
+        file_put_contents($dir . '/pages.txt', "alpha\nbeta\ngamma\n");
+        $out = $dir . '/out';
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        self::assertFileExists($out . '/pages-1.xml');
+        self::assertFileExists($out . '/pages-2.xml');
+        self::assertSame([], $this->stagingEntries($out));
+        self::assertSame([], $this->stagingEntries($dir));
+
+        file_put_contents($dir . '/pages.txt', "delta\n");
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false), null, true))->generate();
+
+        self::assertFileExists($out . '/pages-1.xml');
+        self::assertFileDoesNotExist($out . '/pages-2.xml');
+        self::assertStringContainsString('pages/delta/', (string)file_get_contents($out . '/pages-1.xml'));
+        $dom = new DOMDocument();
+        self::assertTrue($dom->load($out . '/sitemap.xml'));
+        self::assertSame(1, $dom->getElementsByTagName('sitemap')->length);
+        self::assertSame([], $this->stagingEntries($out));
+        self::assertSame([], $this->stagingEntries($dir));
+
+        $state = (new StateStore($configPath . '.state.json'))->load();
+        self::assertSame(['pages-1.xml'], $state->sections['pages']->fileNames());
+    }
+
+    public function testTransactionalFullErrorMidSectionPreservesEverything(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeTransactionalCsvConfig($dir, 'full');
+        $out = $dir . '/out';
+        file_put_contents($dir . '/data.csv', "slug,date\na,2024-01-01\nb,2024-01-02\nc,2024-01-03\n");
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        $statePath = $configPath . '.state.json';
+        $before = [
+            'products-1.xml' => (string)file_get_contents($out . '/products-1.xml'),
+            'products-2.xml' => (string)file_get_contents($out . '/products-2.xml'),
+            'sitemap.xml' => (string)file_get_contents($out . '/sitemap.xml'),
+            'state' => (string)file_get_contents($statePath),
+        ];
+        self::assertFileExists($out . '/products-2.xml');
+        self::assertSame([], $this->stagingEntries($out));
+
+        // Первые два файла успевают записаться в staging, ошибка — на 4-й строке CSV
+        file_put_contents(
+            $dir . '/data.csv',
+            "slug,date\none,2024-02-01\ntwo,2024-02-02\nthree,2024-02-03\nfour,not-a-date\n"
+        );
+
+        try {
+            (new Generator(ConfigLoader::load($configPath), new Messenger(false), null, true))->generate();
+            self::fail('Expected SitemapGeneratorException');
+        } catch (SitemapGeneratorException $e) {
+            self::assertStringContainsString('[products]', $e->getMessage());
+        }
+
+        self::assertSame($before['products-1.xml'], (string)file_get_contents($out . '/products-1.xml'));
+        self::assertSame($before['products-2.xml'], (string)file_get_contents($out . '/products-2.xml'));
+        self::assertSame($before['sitemap.xml'], (string)file_get_contents($out . '/sitemap.xml'));
+        self::assertSame($before['state'], (string)file_get_contents($statePath));
+        self::assertSame([], $this->stagingEntries($out));
+        self::assertSame([], $this->stagingEntries($dir));
+    }
+
+    public function testTransactionalPartialErrorIsolatesOnlyFailedSection(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeRotationConfig($dir);
+        $configText = str_replace(
+            "  refresh_interval: '24h'\n",
+            "  refresh_interval: '24h'\n  transactional: 'partial'\n",
+            (string)file_get_contents($configPath)
+        );
+        file_put_contents($dir . '/other.txt', "one\n");
+        $configText .= "\n  other:\n    source: 'file'\n    radical: 'other'\n    lastmod: '2024-01-02 10:00:00'\n    file:\n      path: 'other.txt'\n    url:\n      location: 'other/%s/'\n";
+        file_put_contents($configPath, $configText);
+        $out = $dir . '/out';
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        $pagesBefore = (string)file_get_contents($out . '/pages-1.xml');
+        self::assertFileExists($out . '/other-1.xml');
+        $statePath = $configPath . '.state.json';
+
+        unlink($dir . '/pages.txt');
+        file_put_contents($dir . '/other.txt', "changed\n");
+
+        try {
+            (new Generator(ConfigLoader::load($configPath), new Messenger(false), null, true))->generate();
+            self::fail('Expected SitemapGeneratorException');
+        } catch (SitemapGeneratorException $e) {
+            self::assertStringContainsString('[pages]', $e->getMessage());
+        }
+
+        // Упавшая страница осталась нетронутой, other закоммичена
+        self::assertSame($pagesBefore, (string)file_get_contents($out . '/pages-1.xml'));
+        self::assertStringContainsString('other/changed/', (string)file_get_contents($out . '/other-1.xml'));
+
+        $dom = new DOMDocument();
+        self::assertTrue($dom->load($out . '/sitemap.xml'));
+        $locs = [];
+        foreach ($dom->getElementsByTagName('loc') as $node) {
+            $locs[] = $node->textContent;
+        }
+        sort($locs);
+        self::assertSame([
+            'http://example.test/sitemaps/other-1.xml',
+            'http://example.test/sitemaps/pages-1.xml',
+        ], $locs);
+
+        $state = (new StateStore($statePath))->load();
+        self::assertSame(SectionState::STATUS_ERROR, $state->sections['pages']->status);
+        self::assertSame(['pages-1.xml'], $state->sections['pages']->fileNames());
+        self::assertSame(SectionState::STATUS_OK, $state->sections['other']->status);
+        self::assertSame(['other-1.xml'], $state->sections['other']->fileNames());
+        self::assertSame([], $this->stagingEntries($out));
+        self::assertSame([], $this->stagingEntries($dir));
+    }
 }

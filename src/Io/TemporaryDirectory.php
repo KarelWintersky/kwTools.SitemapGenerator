@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Arris\SitemapGenerator\Io;
+
+use FilesystemIterator;
+use Throwable;
+
+/**
+ * Ported from spatie/temporary-directory (MIT).
+ *
+ * Copyright (c) Spatie (https://spatie.be)
+ * Original repository: https://github.com/spatie/temporary-directory
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+class TemporaryDirectory
+{
+    protected string $location;
+
+    protected string $name = '';
+
+    protected bool $forceCreate = false;
+
+    protected bool $deleteWhenDestroyed = false;
+
+    protected int $permission = 0777;
+
+    final public function __construct(string $location = '')
+    {
+        $this->location = $this->sanitizePath($location);
+    }
+
+    public static function make(string $location = ''): static
+    {
+        return (new static($location))->create();
+    }
+
+    public function create(): static
+    {
+        if ($this->location === '') {
+            $this->location = $this->getSystemTemporaryDirectory();
+        }
+
+        if ($this->name === '') {
+            $this->name = mt_rand() . '-' . str_replace([' ', '.'], '', microtime());
+        }
+
+        if ($this->forceCreate && file_exists($this->getFullPath())) {
+            $this->deleteDirectory($this->getFullPath());
+        }
+
+        if ($this->exists()) {
+            throw PathAlreadyExistsException::create($this->getFullPath());
+        }
+
+        mkdir($this->getFullPath(), $this->permission, true);
+
+        return $this;
+    }
+
+    public function force(): static
+    {
+        $this->forceCreate = true;
+
+        return $this;
+    }
+
+    public function permission(int $permission): static
+    {
+        $this->permission = $permission;
+
+        return $this;
+    }
+
+    public function name(string $name): static
+    {
+        $this->name = $this->sanitizeName($name);
+
+        return $this;
+    }
+
+    public function location(string $location): static
+    {
+        $this->location = $this->sanitizePath($location);
+
+        return $this;
+    }
+
+    public function path(string $pathOrFilename = ''): string
+    {
+        if ($pathOrFilename === '') {
+            return $this->getFullPath();
+        }
+
+        $path = $this->getFullPath() . DIRECTORY_SEPARATOR . trim($pathOrFilename, '/');
+
+        $directoryPath = $this->removeFilenameFromPath($path);
+
+        if (!file_exists($directoryPath)) {
+            mkdir($directoryPath, $this->permission, true);
+        }
+
+        return $path;
+    }
+
+    public function empty(): static
+    {
+        $this->deleteDirectory($this->getFullPath());
+
+        mkdir($this->getFullPath(), $this->permission, true);
+
+        return $this;
+    }
+
+    public function delete(): bool
+    {
+        return $this->deleteDirectory($this->getFullPath());
+    }
+
+    public function exists(): bool
+    {
+        return file_exists($this->getFullPath());
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    protected function getFullPath(): string
+    {
+        return $this->location . ($this->name !== '' ? DIRECTORY_SEPARATOR . $this->name : '');
+    }
+
+    protected function isValidDirectoryName(string $directoryName): bool
+    {
+        return strpbrk($directoryName, '\\/?%*:|"<>') === false;
+    }
+
+    protected function getSystemTemporaryDirectory(): string
+    {
+        return rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR);
+    }
+
+    protected function sanitizePath(string $path): string
+    {
+        $path = rtrim($path);
+
+        return rtrim($path, DIRECTORY_SEPARATOR);
+    }
+
+    protected function sanitizeName(string $name): string
+    {
+        if (!$this->isValidDirectoryName($name)) {
+            throw InvalidDirectoryNameException::create($name);
+        }
+
+        return trim($name);
+    }
+
+    protected function removeFilenameFromPath(string $path): string
+    {
+        if (!$this->isFilePath($path)) {
+            return $path;
+        }
+
+        return substr($path, 0, strrpos($path, DIRECTORY_SEPARATOR));
+    }
+
+    protected function isFilePath(string $path): bool
+    {
+        return str_contains(basename($path), '.');
+    }
+
+    protected function deleteDirectory(string $path): bool
+    {
+        try {
+            if (is_link($path)) {
+                return unlink($path);
+            }
+
+            if (!file_exists($path)) {
+                return true;
+            }
+
+            if (!is_dir($path)) {
+                return unlink($path);
+            }
+
+            foreach (new FilesystemIterator($path) as $item) {
+                if (!$this->deleteDirectory((string)$item)) {
+                    return false;
+                }
+            }
+
+            gc_collect_cycles();
+
+            return rmdir($path);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    public function deleteWhenDestroyed(bool $deleteWhenDestroyed = true): static
+    {
+        $this->deleteWhenDestroyed = $deleteWhenDestroyed;
+
+        return $this;
+    }
+
+    public function __destruct()
+    {
+        if ($this->deleteWhenDestroyed) {
+            $this->delete();
+        }
+    }
+}

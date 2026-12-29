@@ -261,6 +261,7 @@ final class Command
         CLIConsole::say('Output directory: ' . $global->output->directory);
         CLIConsole::say('Public href: ' . $global->output->publicHref);
         CLIConsole::say('Index file: ' . $global->output->indexFile);
+        CLIConsole::say(sprintf('Transactional: %s', $global->transactional));
         CLIConsole::say(
             sprintf(
                 'Output: filename_separator=%s gzip=%s date_format=%s single_file=%s',
@@ -360,7 +361,7 @@ final class Command
         $options = [
             ['-h, --help', 'Show this help', false],
             ['-v, --verbose', 'Enable verbose output', false],
-            ['    --config=<value>', 'Path to YAML config file', true],
+            ['    --config=<value>', 'Path to YAML or INI config file', true],
             ['    --sections=<value>', 'Comma-separated list of section names to process (default: all)', false],
             ['    --force', 'Force regeneration of selected sections regardless of refresh_interval', false],
             ['    --force-section=<value>', 'Comma-separated list of section names to force regenerate', false],

@@ -36,7 +36,7 @@ final class ExampleSchemeTest extends TestCase
         self::assertStringContainsString('starting_suffix: 1', $yaml);
         self::assertStringContainsString('suffix_width: 0', $yaml);
         self::assertStringContainsString('refresh_interval: 0', $yaml);
-        foreach (['global:', 'output:', 'limits:', 'sleep:', 'database:', 'root_page:', 'sections:', 'filename_mask:', 'use_gzip', "articles_today:", "refresh_interval: '10m'", "source: 'csv'", 'csv:', 'data_id:', 'delimiter:', 'single_file: false'] as $needle) {
+        foreach (['global:', 'output:', 'limits:', 'sleep:', 'database:', 'root_page:', 'sections:', 'filename_mask:', 'use_gzip', "articles_today:", "refresh_interval: '10m'", "source: 'csv'", 'csv:', 'data_id:', 'delimiter:', 'single_file: false', "transactional: 'none'"] as $needle) {
             self::assertStringContainsString($needle, $yaml);
         }
     }
@@ -62,6 +62,7 @@ final class ExampleSchemeTest extends TestCase
         self::assertSame(0, $global->limit);
         self::assertSame(1, $global->startingSuffix);
         self::assertSame(0, $global->refreshInterval);
+        self::assertSame('none', $global->transactional);
         self::assertTrue($global->rootPage->enabled);
         self::assertSame('root', $global->rootPage->filePrefix);
         self::assertNotNull($config->database);

@@ -21,6 +21,7 @@ final class ExampleScheme
             '{{LIMIT}}' => (string)GlobalSettings::DEFAULT_LIMIT,
             '{{STARTING_SUFFIX}}' => (string)GlobalSettings::DEFAULT_STARTING_SUFFIX,
             '{{REFRESH_INTERVAL}}' => (string)GlobalSettings::DEFAULT_REFRESH_INTERVAL,
+            '{{TRANSACTIONAL}}' => GlobalSettings::DEFAULT_TRANSACTIONAL,
             '{{SEPARATOR}}' => GlobalSettings::DEFAULT_SEPARATOR,
             '{{GZIP}}' => self::bool(GlobalSettings::DEFAULT_GZIP),
             '{{DATE_FORMAT}}' => GlobalSettings::DEFAULT_DATE_FORMAT,
@@ -74,6 +75,11 @@ global:
   limit: {{LIMIT}}                      # максимум строк на секцию (0 = без ограничения)
   starting_suffix: {{STARTING_SUFFIX}}  # первый номер файла секции
   refresh_interval: {{REFRESH_INTERVAL}} # период ротации: секунды или 10m/24h/7d/1w; 0 = каждый запуск
+
+  # Транзакционность записи multi-file sitemap:
+  # 'none'/false — без staging; 'partial' — откат только упавшей секции;
+  # 'full'/true — откат всего набора (файлы секций, индекс и state)
+  transactional: '{{TRANSACTIONAL}}'
 
 output:
   # [ОБЯЗАТЕЛЬНО] Каталог для записи файлов sitemap

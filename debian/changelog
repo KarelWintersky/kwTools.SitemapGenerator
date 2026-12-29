@@ -1,3 +1,14 @@
+kwsitemapgenerator (2.210.0) unstable; urgency=medium
+
+  * [*] добавлен global.transactional: none (false, по умолчанию), partial, full (true)
+  * [*] full: транзакционная генерация всего набора — файлы секций, полный индекс и state (если включён) через staging/backup/rollback
+  * [*] partial: ошибка секции откатывает только её, остальные секции и индекс коммитятся консистентно
+  * [*] vendored src/Io/TemporaryDirectory.php (портирован из spatie/temporary-directory, MIT, пометка в классе и README)
+  * [*] README: описаны режимы transactional, обновлено поведение ошибок, добавлен раздел о стороннем коде
+  * [*] тесты: transactional режимы, SitemapTransaction, TemporaryDirectory, валидация (242 теста, 740 проверок)
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Wed, 30 Dec 2026 00:30:00 +0300
+
 kwsitemapgenerator (2.209.0) unstable; urgency=medium
 
   * [*] README: актуализированы INI/схема/--config/ошибки секций, добавлена рекомендация по B-tree индексу, закрыт TODO

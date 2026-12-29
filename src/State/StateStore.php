@@ -89,6 +89,11 @@ final class StateStore
 
     public function save(State $state): void
     {
+        $this->saveTo($this->path, $state);
+    }
+
+    public function saveTo(string $path, State $state): void
+    {
         $serialized = [];
         foreach ($state->sections as $name => $section) {
             $serialized[$name] = $section->toArray();
@@ -107,6 +112,6 @@ final class StateStore
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
 
-        AtomicFile::write($this->path, $payload . "\n");
+        AtomicFile::write($path, $payload . "\n");
     }
 }

@@ -11,6 +11,7 @@ use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Database\ConnectionFactory;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
+use Arris\SitemapGenerator\Io\SitemapTransaction;
 use Arris\SitemapGenerator\Feature\SingleFileGenerator;
 use Arris\SitemapGenerator\Output\Messenger;
 use Arris\SitemapGenerator\Sitemap\Provider\CsvProvider;
@@ -103,87 +104,140 @@ final class Generator
 
             $stateChanged = false;
             $errors = [];
+            $transactionalMode = $this->config->global->transactional;
+            $transaction = $transactionalMode !== 'none' ? new SitemapTransaction() : null;
+            $mainIndexPath = $this->resolveMainindexPath();
 
-            if ($dueSections !== []) {
-                $this->connectIfNeeded($dueSections);
+            try {
+                if ($dueSections !== []) {
+                    $this->connectIfNeeded($dueSections);
 
-                foreach ($dueSections as $section) {
-                    $oldState = $sectionStates[$section->name] ?? null;
-                    $this->messenger->info("<font color='yellow'>[{$section->name}]</font>");
+                    foreach ($dueSections as $section) {
+                        $oldState = $sectionStates[$section->name] ?? null;
+                        $this->messenger->info("<font color='yellow'>[{$section->name}]</font>");
 
-                    try {
-                        $sourceInfo = $this->buildSourceInfo($section);
-                        [$files, $urlsTotal] = $this->processSection($section);
-                        $nowIso = date('c');
-                        $interval = ConfigRules::effectiveRefreshInterval($this->config, $section);
-                        $nextRunAt = $interval > 0 ? date('c', time() + $interval) : null;
+                        try {
+                            $sourceInfo = $this->buildSourceInfo($section);
+                            [$files, $urlsTotal] = $this->processSection($section, $transaction);
+                            $nowIso = date('c');
+                            $interval = ConfigRules::effectiveRefreshInterval($this->config, $section);
+                            $nextRunAt = $interval > 0 ? date('c', time() + $interval) : null;
 
-                        $sectionStates[$section->name] = new SectionState(
-                            status: SectionState::STATUS_OK,
-                            generatedAt: $nowIso,
-                            nextRunAt: $nextRunAt,
-                            configHash: $this->computeSectionConfigHash($section, $sourceInfo),
-                            queryFingerprint: $this->computeQueryFingerprint($section, $sourceInfo),
-                            source: $sourceInfo,
-                            files: $files,
-                            urlsTotal: $urlsTotal,
-                            offset: $this->effectiveOffset($section),
-                            limit: $this->effectiveLimit($section),
-                            startingSuffix: $this->effectiveStartingSuffix($section),
-                            error: null,
-                            lastErrorAt: $oldState?->lastErrorAt,
-                            lastAttemptAt: $nowIso,
-                        );
-                        $this->cleanupStaleFiles($section, $files, $oldState);
-                        $stateChanged = true;
-                    } catch (\Throwable $e) {
-                        $nowIso = date('c');
-                        $sectionStates[$section->name] = new SectionState(
-                            status: SectionState::STATUS_ERROR,
-                            generatedAt: $oldState?->generatedAt,
-                            nextRunAt: $oldState?->nextRunAt,
-                            configHash: $oldState !== null ? $oldState->configHash : '',
-                            queryFingerprint: $oldState?->queryFingerprint,
-                            source: $oldState !== null ? $oldState->source : [],
-                            files: $oldState !== null ? $oldState->files : [],
-                            urlsTotal: $oldState !== null ? $oldState->urlsTotal : 0,
-                            offset: $oldState?->offset,
-                            limit: $oldState?->limit,
-                            startingSuffix: $oldState?->startingSuffix,
-                            error: $e->getMessage(),
-                            lastErrorAt: $nowIso,
-                            lastAttemptAt: $nowIso,
-                        );
-                        $stateChanged = true;
-                        $errors[] = "[{$section->name}] {$e->getMessage()}";
-                        $this->messenger->error("[{$section->name}] {$e->getMessage()}");
+                            $sectionStates[$section->name] = new SectionState(
+                                status: SectionState::STATUS_OK,
+                                generatedAt: $nowIso,
+                                nextRunAt: $nextRunAt,
+                                configHash: $this->computeSectionConfigHash($section, $sourceInfo),
+                                queryFingerprint: $this->computeQueryFingerprint($section, $sourceInfo),
+                                source: $sourceInfo,
+                                files: $files,
+                                urlsTotal: $urlsTotal,
+                                offset: $this->effectiveOffset($section),
+                                limit: $this->effectiveLimit($section),
+                                startingSuffix: $this->effectiveStartingSuffix($section),
+                                error: null,
+                                lastErrorAt: $oldState?->lastErrorAt,
+                                lastAttemptAt: $nowIso,
+                            );
+
+                            if ($transaction !== null) {
+                                $storageDir = $this->effectiveStorageDir($section);
+                                $stagingDir = $transaction->stagingDirectory($storageDir);
+                                foreach ($files as $file) {
+                                    $target = $this->storageFilePath($storageDir, $file['name']);
+                                    $staged = $stagingDir . DIRECTORY_SEPARATOR . $file['name'];
+                                    $transaction->registerWrite($target, $staged);
+                                }
+                                $this->cleanupStaleFiles($section, $files, $oldState, $transaction);
+                            } else {
+                                $this->cleanupStaleFiles($section, $files, $oldState);
+                            }
+
+                            $stateChanged = true;
+                        } catch (\Throwable $e) {
+                            if ($transactionalMode === 'full') {
+                                throw new SitemapGeneratorException(
+                                    "[{$section->name}] {$e->getMessage()}",
+                                    0,
+                                    $e
+                                );
+                            }
+
+                            $transaction?->discardUncommitted();
+
+                            $nowIso = date('c');
+                            $sectionStates[$section->name] = new SectionState(
+                                status: SectionState::STATUS_ERROR,
+                                generatedAt: $oldState?->generatedAt,
+                                nextRunAt: $oldState?->nextRunAt,
+                                configHash: $oldState !== null ? $oldState->configHash : '',
+                                queryFingerprint: $oldState?->queryFingerprint,
+                                source: $oldState !== null ? $oldState->source : [],
+                                files: $oldState !== null ? $oldState->files : [],
+                                urlsTotal: $oldState !== null ? $oldState->urlsTotal : 0,
+                                offset: $oldState?->offset,
+                                limit: $oldState?->limit,
+                                startingSuffix: $oldState?->startingSuffix,
+                                error: $e->getMessage(),
+                                lastErrorAt: $nowIso,
+                                lastAttemptAt: $nowIso,
+                            );
+                            $stateChanged = true;
+                            $errors[] = "[{$section->name}] {$e->getMessage()}";
+                            $this->messenger->error("[{$section->name}] {$e->getMessage()}");
+                            continue;
+                        }
+
+                        if ($transaction !== null && $transactionalMode === 'partial') {
+                            $transaction->commitPending();
+                        }
+                    }
+
+                    $this->connector = null;
+                }
+
+                $indexOfSitemapFiles = $this->collectIndexFiles($allSections, $sectionStates, $transaction);
+                $needIndexWrite = $dueSections !== [] || !is_file($mainIndexPath);
+
+                if ($needIndexWrite) {
+                    if ($indexOfSitemapFiles === []) {
+                        $this->messenger->warning('No sitemap URLs generated; sitemap index is left unchanged.');
+                    } elseif ($transaction !== null) {
+                        $stagedIndex = $transaction->stagedPathFor($mainIndexPath);
+                        $this->writeSitemapIndex($indexOfSitemapFiles, $stagedIndex);
+                        $transaction->registerWrite($mainIndexPath, $stagedIndex);
+                    } else {
+                        $this->writeSitemapIndex($indexOfSitemapFiles, $mainIndexPath);
+                    }
+                } else {
+                    $this->messenger->info('Nothing to do: all sections are up to date.');
+                }
+
+                if ($stateStore !== null && $stateChanged) {
+                    $newState = new State($sectionStates, $currentDatabase);
+                    if ($transaction !== null) {
+                        $stagedState = $transaction->stagedPathFor($stateStore->getPath());
+                        $stateStore->saveTo($stagedState, $newState);
+                        $transaction->registerWrite($stateStore->getPath(), $stagedState);
+                    } else {
+                        $stateStore->save($newState);
                     }
                 }
 
+                if ($transaction !== null) {
+                    $transaction->commitPending();
+                }
+
+                $this->messenger->info("<strong>Finished.</strong>");
+                $this->messenger->info('Total spent time:  <strong>' . round(microtime(true) - $startTime, 2) . '</strong> seconds.');
+                $this->messenger->info('Peak memory usage: <strong>' . (memory_get_peak_usage(true) >> 10) . '</strong> Kbytes.');
+            } catch (\Throwable $e) {
+                $transaction?->rollback();
+                throw $e;
+            } finally {
+                $transaction?->finalize();
                 $this->connector = null;
             }
-
-            $indexOfSitemapFiles = $this->collectIndexFiles($allSections, $sectionStates);
-            $mainIndexPath = $this->resolveMainindexPath();
-            $needIndexWrite = $dueSections !== [] || !is_file($mainIndexPath);
-
-            if ($needIndexWrite) {
-                if ($indexOfSitemapFiles === []) {
-                    $this->messenger->warning('No sitemap URLs generated; sitemap index is left unchanged.');
-                } else {
-                    $this->writeSitemapIndex($indexOfSitemapFiles);
-                }
-            } else {
-                $this->messenger->info('Nothing to do: all sections are up to date.');
-            }
-
-            if ($stateStore !== null && $stateChanged) {
-                $stateStore->save(new State($sectionStates, $currentDatabase));
-            }
-
-            $this->messenger->info("<strong>Finished.</strong>");
-            $this->messenger->info('Total spent time:  <strong>' . round(microtime(true) - $startTime, 2) . '</strong> seconds.');
-            $this->messenger->info('Peak memory usage: <strong>' . (memory_get_peak_usage(true) >> 10) . '</strong> Kbytes.');
 
             if ($errors !== []) {
                 throw new SitemapGeneratorException('Sitemap generation failed for: ' . implode('; ', $errors));
@@ -192,6 +246,11 @@ final class Generator
             $this->connector = null;
             $this->releaseLock($lock);
         }
+    }
+
+    private function storageFilePath(string $storageDir, string $file): string
+    {
+        return rtrim($storageDir, '/\\') . DIRECTORY_SEPARATOR . $file;
     }
 
     private function resolveStatePath(): string
@@ -401,7 +460,11 @@ final class Generator
      * @param array<string, SectionState> $state
      * @return array<int, string>
      */
-    private function collectIndexFiles(array $sections, array $state): array
+    private function collectIndexFiles(
+        array $sections,
+        array $state,
+        ?SitemapTransaction $transaction = null,
+    ): array
     {
         $files = [];
         $seen = [];
@@ -420,7 +483,8 @@ final class Generator
                 if (isset($seen[$file])) {
                     continue;
                 }
-                if (!is_file($storageDir . DIRECTORY_SEPARATOR . $file)) {
+                $filePath = $this->storageFilePath($storageDir, $file);
+                if (!is_file($filePath) && ($transaction === null || !$transaction->isStaged($filePath))) {
                     continue;
                 }
                 $seen[$file] = true;
@@ -470,7 +534,12 @@ final class Generator
     /**
      * @param array<int, array{name: string, urls: int, id_first: string|null, id_last: string|null, ids_md5: string|null}> $newFiles
      */
-    private function cleanupStaleFiles(Section $section, array $newFiles, ?SectionState $oldState): void
+    private function cleanupStaleFiles(
+        Section $section,
+        array $newFiles,
+        ?SectionState $oldState,
+        ?SitemapTransaction $transaction = null,
+    ): void
     {
         $global = $this->config->global;
         $storageDir = $this->effectiveStorageDir($section);
@@ -499,8 +568,14 @@ final class Generator
             if (isset($newSet[$file])) {
                 continue;
             }
-            $path = $storageDir . DIRECTORY_SEPARATOR . $file;
-            if (is_file($path)) {
+            $path = $this->storageFilePath($storageDir, $file);
+            if (!is_file($path)) {
+                continue;
+            }
+            if ($transaction !== null) {
+                $transaction->registerDeletion($path);
+                $this->messenger->info("Removed stale sitemap file: {$file}");
+            } else {
                 @unlink($path);
                 $this->messenger->info("Removed stale sitemap file: {$file}");
             }
@@ -613,12 +688,17 @@ final class Generator
     /**
      * @return array{0: array<int, array{name: string, urls: int, id_first: string|null, id_last: string|null, ids_md5: string|null}>, 1: int}
      */
-    private function processSection(Section $section): array
+    private function processSection(Section $section, ?SitemapTransaction $transaction = null): array
     {
         $global = $this->config->global;
 
+        $storagePath = $section->sitemapsStorage ?? $global->output->directory;
+        if ($transaction !== null) {
+            $storagePath = $transaction->stagingDirectory($storagePath);
+        }
+
         $saver = new SitemapFileSaver(
-            storagePath: $section->sitemapsStorage ?? $global->output->directory,
+            storagePath: $storagePath,
             domain: $section->siteHref ?? $global->href,
             name: $section->radical,
             separator: $global->output->filenameSeparator,
@@ -703,13 +783,13 @@ final class Generator
     /**
      * @param array<int, string> $indexOfSitemapFiles
      */
-    private function writeSitemapIndex(array $indexOfSitemapFiles): void
+    private function writeSitemapIndex(array $indexOfSitemapFiles, ?string $targetPath = null): void
     {
         $global = $this->config->global;
 
         SitemapIndexWriter::write(
             wwwLocation: $global->output->publicHref,
-            fsIndexLocation: $this->resolveMainindexPath(),
+            fsIndexLocation: $targetPath ?? $this->resolveMainindexPath(),
             files: $indexOfSitemapFiles,
             dateFormat: $global->output->dateFormat,
         );
