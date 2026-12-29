@@ -6,6 +6,7 @@ namespace Arris\SitemapGenerator\Sitemap\Provider;
 
 use Arris\Database\Connector;
 use Arris\SitemapGenerator\Config\Section;
+use Arris\SitemapGenerator\Config\Settings\SqlSettings;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
 use Arris\SitemapGenerator\Output\Messenger;
@@ -49,19 +50,21 @@ final class SqlProvider implements DataProviderInterface
 
     public function yieldUrls(): Generator
     {
-        $raw = $this->section->raw;
+        $sql = $this->section->sql ?? throw new ConfigException(
+            "Section [{$this->section->name}]: missing 'sql' settings"
+        );
 
-        $dataRequest = $this->normalizeQuery($raw['sql_data_request']);
+        $dataRequest = $this->normalizeQuery($sql->dataRequest);
 
         if (!preg_match('/\border\s+by\b/i', $dataRequest)) {
             throw new ConfigException(
-                "Section [{$this->section->name}]: 'sql_data_request' must contain an ORDER BY clause"
+                "Section [{$this->section->name}]: 'sql.data_request' must contain an ORDER BY clause"
             );
         }
 
         if (preg_match('/\blimit\b/i', $dataRequest)) {
             throw new ConfigException(
-                "Section [{$this->section->name}]: 'sql_data_request' must not contain LIMIT"
+                "Section [{$this->section->name}]: 'sql.data_request' must not contain LIMIT"
             );
         }
 
@@ -71,20 +74,22 @@ final class SqlProvider implements DataProviderInterface
         }
 
         if ($mode === self::FETCH_MODE_CHUNKS) {
-            yield from $this->yieldChunked($raw, $dataRequest);
+            yield from $this->yieldChunked($sql, $dataRequest);
             return;
         }
 
-        yield from $this->yieldStreamed($raw, $dataRequest);
+        yield from $this->yieldStreamed($sql, $dataRequest);
     }
 
-    /**
-     * @param array<string, mixed> $raw
-     */
-    private function yieldChunked(array $raw, string $dataRequest): Generator
+    private function yieldChunked(SqlSettings $sql, string $dataRequest): Generator
     {
-        $countRequest = $this->requiredRawString($raw, 'sql_count_request');
-        $countValue = $this->requiredRawString($raw, 'sql_count_value');
+        $countRequest = $sql->countRequest;
+        $countValue = $sql->countValue;
+        if ($countRequest === null || trim($countRequest) === '' || $countValue === null || trim($countValue) === '') {
+            throw new SitemapGeneratorException(
+                "Section [{$this->section->name}]: missing required option 'sql.count_request'/'sql.count_value'"
+            );
+        }
         $countRequest = $this->normalizeQuery($countRequest);
 
         $statement = $this->connector->query($countRequest);
@@ -132,7 +137,7 @@ final class SqlProvider implements DataProviderInterface
                     );
                 }
 
-                $url = $this->extractRow($raw, $rowData);
+                $url = $this->extractRow($sql, $rowData);
                 if ($url === null) {
                     continue;
                 }
@@ -157,10 +162,8 @@ final class SqlProvider implements DataProviderInterface
 
     /**
      * Один потоковый запрос без COUNT и OFFSET-чанков: строки читаются по одной.
-     *
-     * @param array<string, mixed> $raw
      */
-    private function yieldStreamed(array $raw, string $dataRequest): Generator
+    private function yieldStreamed(SqlSettings $sql, string $dataRequest): Generator
     {
         $query = $this->buildStreamQuery($dataRequest);
         $unbuffered = $this->enableUnbuffered();
@@ -184,7 +187,7 @@ final class SqlProvider implements DataProviderInterface
                         );
                     }
 
-                    $url = $this->extractRow($raw, $rowData);
+                    $url = $this->extractRow($sql, $rowData);
                     if ($url !== null) {
                         yield $url;
                         $batchCount++;
@@ -223,37 +226,36 @@ final class SqlProvider implements DataProviderInterface
     }
 
     /**
-     * @param array<string, mixed> $raw
-     * @param array<mixed>         $rowData
+     * @param array<mixed> $rowData
      * @return array{0: string, 1: int|string|null, 2: string, 3: null, 4: null}|null
      */
-    private function extractRow(array $raw, array $rowData): ?array
+    private function extractRow(SqlSettings $sql, array $rowData): ?array
     {
-        if (!array_key_exists($raw['sql_data_id'], $rowData)) {
+        if ($sql->dataId === '' || !array_key_exists($sql->dataId, $rowData)) {
             throw new SitemapGeneratorException(
-                "Section [{$this->section->name}]: data query result has no column '{$raw['sql_data_id']}'"
+                "Section [{$this->section->name}]: data query result has no column '{$sql->dataId}'"
             );
         }
-        $id = $rowData[$raw['sql_data_id']];
+        $id = $rowData[$sql->dataId];
         if ($id === null) {
             return null;
         }
 
-        if ($raw['sql_data_lastmod'] === 'NOW()') {
+        if ($sql->dataLastmod === 'NOW()') {
             $lastmod = null;
         } else {
-            if (!array_key_exists($raw['sql_data_lastmod'], $rowData)) {
+            if ($sql->dataLastmod === '' || !array_key_exists($sql->dataLastmod, $rowData)) {
                 throw new SitemapGeneratorException(
-                    "Section [{$this->section->name}]: data query result has no column '{$raw['sql_data_lastmod']}'"
+                    "Section [{$this->section->name}]: data query result has no column '{$sql->dataLastmod}'"
                 );
             }
-            $lastmod = $rowData[$raw['sql_data_lastmod']];
+            $lastmod = $rowData[$sql->dataLastmod];
             if ($lastmod !== null && !is_int($lastmod) && !is_string($lastmod)) {
                 $lastmod = (string)$lastmod;
             }
         }
 
-        return [sprintf($raw['url_location'], $id), $lastmod, (string)$id, null, null];
+        return [sprintf($this->section->url->location, $id), $lastmod, (string)$id, null, null];
     }
 
     private function buildStreamQuery(string $dataRequest): string
@@ -328,20 +330,6 @@ final class SqlProvider implements DataProviderInterface
         } catch (\Throwable) {
             // соединение всё равно закрывается после генерации
         }
-    }
-
-    /**
-     * @param array<string, mixed> $raw
-     */
-    private function requiredRawString(array $raw, string $key): string
-    {
-        if (!isset($raw[$key]) || !is_string($raw[$key]) || trim($raw[$key]) === '') {
-            throw new SitemapGeneratorException(
-                "Section [{$this->section->name}]: missing required option '{$key}'"
-            );
-        }
-
-        return $raw[$key];
     }
 
     private function normalizeQuery(string $sql): string

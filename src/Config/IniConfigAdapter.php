@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arris\SitemapGenerator\Config;
 
 use Arris\SitemapGenerator\Exception\ConfigException;
+use Arris\SitemapGenerator\Config\Section;
 
 final class IniConfigAdapter
 {
@@ -101,7 +102,7 @@ final class IniConfigAdapter
             if (!is_array($values)) {
                 continue;
             }
-            $sections[$name] = $values;
+            $sections[$name] = self::normalizeSection($values);
         }
 
         $converted = [
@@ -120,6 +121,110 @@ final class IniConfigAdapter
         }
 
         return $converted;
+    }
+
+    /**
+     * Преобразует старую плоскую секцию INI во вложенную схему 2.206.0.
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    private static function normalizeSection(array $values): array
+    {
+        $source = (string)($values['source'] ?? '');
+        $consumed = [];
+
+        $out = [];
+        foreach (['enabled', 'source', 'radical', 'filename_mask', 'suffix_width', 'starting_suffix', 'refresh_interval', 'lastmod', 'use_gzip', 'sitemaps_storage', 'site_href', 'sitehref'] as $key) {
+            if (array_key_exists($key, $values)) {
+                $out[$key] = $values[$key];
+                $consumed[$key] = true;
+            }
+        }
+
+        $urlMap = [
+            'url_location' => 'location',
+            'url_priority' => 'priority',
+            'url_changefreq' => 'changefreq',
+        ];
+        $url = [];
+        foreach ($urlMap as $from => $to) {
+            if (array_key_exists($from, $values)) {
+                $url[$to] = $values[$from];
+                $consumed[$from] = true;
+            }
+        }
+        if ($url !== []) {
+            $out['url'] = $url;
+        }
+
+        if ($source === Section::SOURCE_SQL) {
+            $sqlMap = [
+                'sql_count_request' => 'count_request',
+                'sql_count_value' => 'count_value',
+                'sql_data_request' => 'data_request',
+                'sql_data_id' => 'data_id',
+                'sql_data_lastmod' => 'data_lastmod',
+                'sql_fetch_mode' => 'fetch_mode',
+                'offset' => 'offset',
+                'limit' => 'limit',
+            ];
+            $sql = [];
+            foreach ($sqlMap as $from => $to) {
+                if (array_key_exists($from, $values)) {
+                    $sql[$to] = $values[$from];
+                    $consumed[$from] = true;
+                }
+            }
+            if ($sql !== []) {
+                $out['sql'] = $sql;
+            }
+        } elseif ($source === Section::SOURCE_CSV) {
+            $csv = [];
+            if (array_key_exists('filename', $values)) {
+                $csv['path'] = $values['filename'];
+                $consumed['filename'] = true;
+            }
+            $csvMap = [
+                'csv_data_id' => 'data_id',
+                'csv_data_lastmod' => 'data_lastmod',
+                'csv_data_changefreq' => 'data_changefreq',
+                'csv_data_priority' => 'data_priority',
+                'csv_delimiter' => 'delimiter',
+                'csv_enclosure' => 'enclosure',
+            ];
+            foreach ($csvMap as $from => $to) {
+                if (array_key_exists($from, $values)) {
+                    $csv[$to] = $values[$from];
+                    $consumed[$from] = true;
+                }
+            }
+            $out['csv'] = $csv;
+        } elseif ($source === Section::SOURCE_FILE) {
+            if (array_key_exists('filename', $values)) {
+                $out['file'] = ['path' => $values['filename']];
+                $consumed['filename'] = true;
+            }
+        }
+
+        $sleep = [];
+        foreach (['sleep_between_sections' => 'between_sections', 'sleep_between_chunks' => 'between_chunks'] as $from => $to) {
+            if (array_key_exists($from, $values)) {
+                $sleep[$to] = $values[$from];
+                $consumed[$from] = true;
+            }
+        }
+        if ($sleep !== []) {
+            $out['sleep'] = $sleep;
+        }
+
+        foreach ($values as $key => $value) {
+            if (!isset($consumed[$key])) {
+                $out[$key] = $value;
+            }
+        }
+
+        return $out;
     }
 
     /**

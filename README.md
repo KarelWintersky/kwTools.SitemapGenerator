@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.205.0
+Version 2.206.0
 
 # Установка
 
@@ -77,7 +77,7 @@ sitemapgenerator --config=/path/to/my_sitemap.yaml --validate
 sitemapgenerator --config=/path/to/my_sitemap.yaml --validate --verbose
 ```
 
-Проверяет YAML, схему и дополнительные файловые условия: существование/читаемость `filename` у включённых `file`-секций, доступность каталогов `output.directory`, `output.index_file`, `global.state_file` (если state используется) и секционных переопределений storage. Ничего не создаёт и не изменяет, в БД не ходит. Предупреждение о легаси-ключе `output.use_gzip` выводится только в этом режиме.
+Проверяет YAML, схему и дополнительные файловые условия: существование/читаемость `file.path`/`csv.path` у включённых file/CSV-секций, доступность каталогов `output.directory`, `output.index_file`, `global.state_file` (если state используется) и секционных переопределений storage. Ничего не создаёт и не изменяет, в БД не ходит. Предупреждение о легаси-ключе `output.use_gzip` выводится только в этом режиме.
 
 ## Примеры конфигурации
 
@@ -109,7 +109,7 @@ FLUSH PRIVILEGES;
 - `root_page` — корневая страница сайта (необязательно);
 - `sections` — одна или несколько секций.
 
-Схема 2.200.x несовместима со старой схемой `global_settings` (алиасов нет).
+Схема 2.206.0 (иерархические блоки секций `url`/`sql`/`csv`/`file`/`sleep`) несовместима со старыми плоскими ключами секций и `global_settings` (алиасов нет).
 
 ## Legacy INI-конфигурация
 
@@ -117,8 +117,8 @@ FLUSH PRIVILEGES;
 
 - `[___GLOBAL_SETTINGS___]`: `sitehref` → `href`; `logging` → `verbose` (по умолчанию `true`, как раньше); `sitemaps_storage`/`sitemaps_href`/`sitemaps_mainindex`/`sitemaps_filename_separator`/`use_gzip`/`date_format_type` → `output.*` (`date_format_type`: `iso8601` → `iso8601`, иначе `Y-m-d`); `limit_urls`/`limit_bytes` → `limits.*` (дефолты `50000` и `50000000`); `sleep_between_sections`/`sleep_between_chunks` → `sleep.*`; `include_root_page` → `root_page`; `db_section_suffix` определяет секцию БД;
 - `[___GLOBAL_SETTINGS:<suffix>___]` (по умолчанию `DATABASE`) → `database`; ключи `driver/hostname/port/username/password/database/charset/charset_collate` не переименовываются;
-- остальные секции переносятся как есть (`radical`, `source`, `sql_*`, `filename`, `url_*`, `lastmod`, overrides);
-- для всех SQL-секций legacy INI принудительно выставляется `sql_fetch_mode: stream`; `ORDER BY` в `sql_data_request` не обязателен (валидатор выдаст предупреждение о не гарантированном порядке), `sql_count_request`/`sql_count_value` из старых INI игнорируются в stream.
+- остальные секции адаптер преобразует в актуальную вложенную схему: `url_*` → `url.*`, `sql_*`/`offset`/`limit` → `sql.*`, `filename` → `file.path`/`csv.path`, `csv_data_*`/`csv_delimiter`/`csv_enclosure` → `csv.*`, `sleep_between_*` → `sleep.*`; `lastmod` остаётся на уровне секции;
+- для всех SQL-секций legacy INI принудительно выставляется `sql.fetch_mode: stream`; `ORDER BY` в `sql.data_request` не обязателен (валидатор выдаст предупреждение о не гарантированном порядке), `sql.count_request`/`sql.count_value` из старых INI игнорируются в stream.
 
 Новые возможности 2.200.0 (`refresh_interval`, `filename_mask`, `output.use_gzip`, `--example` и т.д.) документированы для YAML; legacy INI предназначен для существующих конфигураций 2.3.x.
 
@@ -169,8 +169,8 @@ output:
 - нельзя `global.state_file` и `refresh_interval > 0` (глобально или в секции);
 - `--sections` и `--force-section` запрещены — всегда генерируются все включённые секции;
 - `limits.urls_per_file` и `limits.bytes_per_file` действуют суммарно на весь файл; при превышении — ошибка, старый `index_file` не изменяется, автосплита нет;
-- в секциях разрешён только whitelist ключей: `enabled`, `source`, `offset`, `limit`, `url_location`, `url_priority`, `url_changefreq`, `lastmod`, `sql_data_request`, `sql_data_id`, `sql_data_lastmod`, `sql_fetch_mode`, `sql_count_request`, `sql_count_value`, `filename`, `csv_data_id`, `csv_data_lastmod`, `csv_data_changefreq`, `csv_data_priority`, `csv_delimiter`, `csv_enclosure`, `sleep_between_sections`, `sleep_between_chunks`. Ключи вывода/именования (`radical`, `filename_mask`, `suffix_width`, `starting_suffix`, `sitemaps_storage`, `site_href`, `use_gzip`) и любые неизвестные ключи — ошибка валидации;
-- metadata URL'ов (`url_priority`/`url_changefreq`, CSV per-row значения, `priority: 0`) работают как в обычном режиме; при отсутствии значений теги не выводятся.
+- в секциях разрешён только whitelist: top-level `enabled`, `source`, `lastmod`, `url`, `sql`, `csv`, `file`, `sleep`; в `url` — `location/priority/changefreq`, в `sql` — `fetch_mode/offset/limit/count_request/count_value/data_request/data_id/data_lastmod`, в `csv` — `path/data_id/data_lastmod/data_changefreq/data_priority/delimiter/enclosure`, в `file` — `path`, в `sleep` — `between_sections/between_chunks`. Ключи вывода/именования (`radical`, `filename_mask`, `suffix_width`, `starting_suffix`, `sitemaps_storage`, `site_href`, `use_gzip`), старые плоские ключи и любые неизвестные ключи — ошибка валидации;
+- metadata URL'ов (`url.priority`/`url.changefreq`, CSV per-row значения, `priority: 0`) работают как в обычном режиме; при отсутствии значений теги не выводятся.
 
 ## Секция `limits`
 
@@ -207,13 +207,13 @@ database:
 
 ### Режим SQL-выборки (`sql_fetch_mode`)
 
-Задаётся в `database` и может быть переопределён в секции `sections.<name>.sql_fetch_mode` (в других местах не используется):
+Задаётся в `database.sql_fetch_mode` и может быть переопределён в секции `sections.<name>.sql.fetch_mode` (в других местах не используется):
 
 - `auto` (по умолчанию) — `stream` для MySQL и SQLite, `chunks` для PostgreSQL;
 - `stream` — один потоковый запрос без `COUNT(*)` и без `LIMIT/OFFSET`-чанков; для MySQL PDO переключается в unbuffered-режим, строки читаются по одной и сразу уходят в XML-буфер. Сервер сортирует выборку один раз, нет повторных OFFSET-сканов и count-запроса; TCP backpressure естественно притормаживает поток. Размер файла sitemap определяется `limits.urls_per_file`/`limits.bytes_per_file`, прогресс и `sleep.between_chunks` считаются каждые `urls_per_file` строк;
-- `chunks` — прежний режим с `sql_count_request`/`sql_count_value` и чанками `LIMIT/OFFSET`.
+- `chunks` — режим с `sql.count_request`/`sql.count_value` и чанками `LIMIT/OFFSET`.
 
-В `stream` (и `auto` для MySQL/SQLite) `sql_count_request`/`sql_count_value` необязательны и не выполняются; в `chunks` — обязательны. Для больших таблиц рекомендуется индекс, покрывающий `WHERE` и `ORDER BY` (например, `(s_hidden, s_draft, id)`).
+В `stream` (и `auto` для MySQL/SQLite) `sql.count_request`/`sql.count_value` необязательны и не выполняются; в `chunks` — обязательны. Для больших таблиц рекомендуется индекс, покрывающий `WHERE` и `ORDER BY` (например, `(s_hidden, s_draft, id)`).
 
 ## Секция `root_page`
 
@@ -234,12 +234,18 @@ sections:
   articles:
     source: 'sql'
     radical: 'articles'
-    sql_data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'  # ORDER BY обязателен; LIMIT добавляется автоматически
-    sql_data_id: 'id'
-    sql_data_lastmod: 'lastmod'          # или 'NOW()' — текущее время
-    url_location: 'articles/%s/'
-    url_priority: '0.5'
-    url_changefreq: 'daily'
+    lastmod: 'NOW()'
+    sql:
+      fetch_mode: 'auto'        # перекрывает database.sql_fetch_mode
+      offset: 0
+      limit: 0
+      data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'  # ORDER BY обязателен для chunks; в stream рекомендуется (без него — предупреждение); LIMIT добавляется автоматически
+      data_id: 'id'
+      data_lastmod: 'lastmod'   # или 'NOW()' — текущее время
+    url:
+      location: 'articles/%s/'
+      priority: 0.5
+      changefreq: 'daily'
 ```
 
 ### Секция с данными из текстового файла
@@ -248,10 +254,12 @@ sections:
 sections:
   countries:
     source: 'file'
-    filename: '$/countries.txt'          # '$' — каталог файла конфигурации (не output.directory); относительный путь — от каталога конфига
-    url_location: 'countries/%s/'
-    url_priority: '0.5'
-    url_changefreq: 'weekly'
+    file:
+      path: '$/countries.txt'          # '$' — каталог файла конфигурации (не output.directory); относительный путь — от каталога конфига
+    url:
+      location: 'countries/%s/'
+      priority: 0.5
+      changefreq: 'weekly'
     lastmod: 'NOW()'
 ```
 
@@ -263,25 +271,27 @@ sections:
 sections:
   products:
     source: 'csv'
-    filename: '$/products.csv'
-    csv_data_id: 'slug'              # обязательная колонка с идентификатором
-    csv_data_lastmod: 'updated'      # необязательно
-    csv_data_changefreq: 'frequency' # необязательно
-    csv_data_priority: 'weight'      # необязательно
-    csv_delimiter: ','               # однобайтовый, по умолчанию ','
-    csv_enclosure: '"'               # однобайтовый, по умолчанию '"', должен отличаться от разделителя
-    url_location: 'products/%s/'
-    url_changefreq: 'weekly'         # fallback для строк
-    url_priority: 0.5
     lastmod: 'NOW()'                 # fallback для строк без даты
+    csv:
+      path: '$/products.csv'
+      data_id: 'slug'                # обязательная колонка с идентификатором
+      data_lastmod: 'updated'        # необязательно
+      data_changefreq: 'frequency'   # необязательно
+      data_priority: 'weight'        # необязательно
+      delimiter: ','                 # однобайтовый, по умолчанию ','
+      enclosure: '"'                 # однобайтовый, по умолчанию '"', должен отличаться от разделителя
+    url:
+      location: 'products/%s/'
+      priority: 0.5
+      changefreq: 'weekly'           # fallback для строк
 ```
 
 - первая строка — обязательный заголовок; UTF-8 BOM допускается; столбцы ищутся по имени, порядок произвольный; пустые строки пропускаются;
-- `csv_delimeter` (с одной `l`) — **не алиас**: это ошибка валидации с подсказкой использовать `csv_delimiter`;
+- `csv.delimeter` / `csv_delimeter` (с одной `l`) — **не алиас**: ошибка валидации с подсказкой использовать `csv.delimiter`;
 - `lastmod`: непустая ячейка используется как дата (проверяется, ошибка содержит номер записи); пустая ячейка или отсутствие колонки — fallback на `lastmod` секции (по умолчанию `NOW()` → текущее время);
-- `changefreq`/`priority`: непустая ячейка валидируется (`always..never`, число 0..1) и перекрывает секцию; пустая ячейка или отсутствие колонки — значение из секции; если в секции `url_changefreq`/`url_priority` не заданы, соответствующие XML-элементы не выводятся;
+- `changefreq`/`priority`: непустая ячейка валидируется (`always..never`, число 0..1) и перекрывает секцию; пустая ячейка или отсутствие колонки — значение из `url.changefreq`/`url.priority`; если в секции они не заданы, соответствующие XML-элементы не выводятся;
 - `priority: 0` выводится как `<priority>0</priority>`; значения форматируются как decimal без экспоненты;
-- `filename` проверяется в `--validate`; для CSV в state пишутся `path/mtime/size/md5` и ID из `csv_data_id` (`id_first/id_last/ids_md5`).
+- `csv.path` проверяется в `--validate`; для CSV в state пишутся `path/mtime/size/md5` и ID из `csv.data_id` (`id_first/id_last/ids_md5`).
 
 ### Секция корня сайта
 
@@ -292,8 +302,11 @@ sections:
   root:
     source: 'root'
     radical: 'root'
-    url_priority: '1'
-    url_changefreq: 'always'
+    url:
+      location: '%s'
+      priority: 1
+      changefreq: 'always'
+    lastmod: 'NOW()'
 ```
 
 ### Общие опции секций
@@ -302,14 +315,22 @@ sections:
 - `radical` — корень имени файла (`articles-1`, `articles-2`, ...), по умолчанию имя секции.
 - `filename_mask` — маска имени файла с ровно одним `%s` и без расширения (например `articles-%s`); `.xml`/`.xml.gz` добавляется автоматически.
 - `suffix_width` — ширина номера файла: общее число цифр (int 0..10; 0 — без паддинга, 2 — `01`, `02`, 5 — `00001`).
-- `offset` / `limit` — срез строк для SQL-секции (`limit: 0` — без ограничения; в `stream` применяется один раз к потоку).
 - `starting_suffix` — первый номер файла секции (по умолчанию 1).
 - `refresh_interval` — минимальный интервал между успешными генерациями секции; перекрывает `global.refresh_interval`.
-- `sql_fetch_mode` — `auto | stream | chunks`, перекрывает `database.sql_fetch_mode`.
+- `lastmod` — fallback lastmod для file/CSV/root (`NOW()` или дата).
 - `use_gzip` — перекрывает `output.gzip` для секции.
 - `sitemaps_storage` — перекрывает `output.directory` для секции.
 - `site_href` — перекрывает `global.href` для секции.
-- `sleep_between_sections` / `sleep_between_chunks` — перекрывают `sleep.*` для секции.
+
+Блоки секции (иерархическая схема 2.206.0):
+
+- `url`: `location` (sprintf-маска), `priority` (0..1), `changefreq` (`always..never`);
+- `sql`: `fetch_mode` (`auto|stream|chunks`), `offset`, `limit`, `count_request`, `count_value`, `data_request`, `data_id`, `data_lastmod`;
+- `csv`: `path`, `data_id`, `data_lastmod`, `data_changefreq`, `data_priority`, `delimiter`, `enclosure`;
+- `file`: `path`;
+- `sleep`: `between_sections`, `between_chunks`.
+
+Старые плоские ключи секций (`url_*`, `sql_*`, `csv_data_*`, `csv_delimiter`, `csv_enclosure`, `filename`, `sleep_between_*`, секционные `offset`/`limit`/`sql_fetch_mode`) — **жёсткая ошибка** с подсказкой нового пути. Неизвестные ключи верхнего уровня секции и внутри блоков выводятся как warning в `--validate` и игнорируются; в `3.0.0` станут ошибкой.
 
 # Инкрементальная генерация и ротация секций
 
@@ -349,26 +370,30 @@ sections:
     source: sql
     filename_mask: 'articles-%s'
     suffix_width: 2
-    offset: 0
-    limit: 20000
     starting_suffix: 0
     refresh_interval: '24h'
-    sql_data_request: "SELECT id, cdate FROM articles WHERE date_add < CURDATE() ORDER BY id"
-    sql_data_id: 'id'
-    sql_data_lastmod: 'cdate'
-    url_location: 'articles/%s/'
+    sql:
+      offset: 0
+      limit: 20000
+      data_request: "SELECT id, cdate FROM articles WHERE date_add < CURDATE() ORDER BY id"
+      data_id: 'id'
+      data_lastmod: 'cdate'
+    url:
+      location: 'articles/%s/'
 
   articles_today:
     source: sql
     filename_mask: 'articles-today-%s'
-    offset: 0
-    limit: 1000
     starting_suffix: 0
     refresh_interval: '10m'
-    sql_data_request: "SELECT id, cdate FROM articles WHERE date_add >= CURDATE() ORDER BY id"
-    sql_data_id: 'id'
-    sql_data_lastmod: 'cdate'
-    url_location: 'articles/%s/'
+    sql:
+      offset: 0
+      limit: 1000
+      data_request: "SELECT id, cdate FROM articles WHERE date_add >= CURDATE() ORDER BY id"
+      data_id: 'id'
+      data_lastmod: 'cdate'
+    url:
+      location: 'articles/%s/'
 ```
 
 State-файл (JSON, атомарная запись, версия 2) хранит:

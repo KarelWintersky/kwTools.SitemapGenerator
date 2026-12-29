@@ -26,8 +26,8 @@ final class ConfigValidatorTest extends TestCase
             'sections' => [
                 'pages' => array_replace([
                     'source' => 'file',
-                    'filename' => 'pages.txt',
-                    'url_location' => 'pages/%s/',
+                    'file' => ['path' => 'pages.txt'],
+                    'url' => ['location' => 'pages/%s/'],
                 ], $section),
             ],
         ], $extra);
@@ -42,30 +42,55 @@ final class ConfigValidatorTest extends TestCase
             'username' => 'user',
         ], $databaseExtra);
 
-        $sqlSection = array_replace([
-            'source' => 'sql',
-            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-            'sql_data_id' => 'id',
-            'sql_data_lastmod' => 'cdate',
-            'url_location' => 'articles/%s/',
-        ], $section);
+        $sql = [
+            'data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+            'data_id' => 'id',
+            'data_lastmod' => 'cdate',
+        ];
+        $url = ['location' => 'articles/%s/'];
+        $top = ['source' => 'sql'];
+        foreach ($section as $key => $value) {
+            $key = (string)$key;
+            if (str_starts_with($key, 'sql_')) {
+                $sql[substr($key, 4)] = $value;
+            } elseif (str_starts_with($key, 'url_')) {
+                $url[substr($key, 4)] = $value;
+            } else {
+                $top[$key] = $value;
+            }
+        }
 
         return $this->baseConfig([], [
             'database' => $database,
-            'sections' => ['articles' => $sqlSection],
+            'sections' => ['articles' => array_replace($top, ['sql' => $sql, 'url' => $url])],
         ]);
     }
 
     private function csvConfig(array $section = []): array
     {
         $config = $this->baseConfig();
+        $csv = [
+            'path' => 'products.csv',
+            'data_id' => 'slug',
+        ];
+        $url = ['location' => 'products/%s/'];
+        $top = ['source' => 'csv'];
+        foreach ($section as $key => $value) {
+            $key = (string)$key;
+            if (str_starts_with($key, 'csv_data_')) {
+                $csv['data_' . substr($key, 9)] = $value;
+            } elseif ($key === 'csv_delimiter') {
+                $csv['delimiter'] = $value;
+            } elseif ($key === 'csv_enclosure') {
+                $csv['enclosure'] = $value;
+            } elseif (str_starts_with($key, 'url_')) {
+                $url[substr($key, 4)] = $value;
+            } else {
+                $top[$key] = $value;
+            }
+        }
         $config['sections'] = [
-            'products' => array_replace([
-                'source' => 'csv',
-                'filename' => 'products.csv',
-                'csv_data_id' => 'slug',
-                'url_location' => 'products/%s/',
-            ], $section),
+            'products' => array_replace($top, ['csv' => $csv, 'url' => $url]),
         ];
 
         return $config;
@@ -130,7 +155,7 @@ final class ConfigValidatorTest extends TestCase
     {
         $dir = $this->createTempDir();
         $config = $this->baseConfig(
-            ['offset' => '10', 'limit' => '100', 'suffix_width' => '3', 'starting_suffix' => '0', 'filename_mask' => 'p-%s', 'refresh_interval' => '24h'],
+            ['suffix_width' => '3', 'starting_suffix' => '0', 'filename_mask' => 'p-%s', 'refresh_interval' => '24h'],
             [
                 'global' => [
                     'state_file' => '$/state.json',
@@ -188,8 +213,6 @@ final class ConfigValidatorTest extends TestCase
         self::assertTrue($global->rootPageEnabled);
         self::assertSame('main', $global->rootPageFilePrefix);
 
-        self::assertSame(10, $section->offset);
-        self::assertSame(100, $section->limit);
         self::assertSame(3, $section->suffixWidth);
         self::assertSame(0, $section->startingSuffix);
         self::assertSame('p-%s', $section->filenameMask);
@@ -245,7 +268,7 @@ final class ConfigValidatorTest extends TestCase
         $config['sections']['broken'] = [
             'enabled' => 0,
             'source' => 'sql',
-            'url_location' => 'broken/',
+            'url' => ['location' => 'broken/%s/'],
         ];
 
         (new ConfigValidator())->validate($config);
@@ -387,38 +410,38 @@ final class ConfigValidatorTest extends TestCase
             ],
             'missing url_location' => [
                 static function (array $c): array {
-                    unset($c['sections']['pages']['url_location']);
+                    unset($c['sections']['pages']['url']['location']);
                     return $c;
                 },
-                "missing 'url_location'",
+                "missing 'url.location'",
             ],
             'url_location without placeholder' => [
                 static function (array $c): array {
-                    $c['sections']['pages']['url_location'] = 'pages/';
+                    $c['sections']['pages']['url']['location'] = 'pages/';
                     return $c;
                 },
                 "must contain '%s' placeholder",
             ],
             'bad priority' => [
                 static function (array $c): array {
-                    $c['sections']['pages']['url_priority'] = '1.5';
+                    $c['sections']['pages']['url']['priority'] = '1.5';
                     return $c;
                 },
-                "'url_priority' must be in range 0..1",
+                "'url.priority' must be in range 0..1",
             ],
             'bad changefreq' => [
                 static function (array $c): array {
-                    $c['sections']['pages']['url_changefreq'] = 'sometimes';
+                    $c['sections']['pages']['url']['changefreq'] = 'sometimes';
                     return $c;
                 },
-                "invalid 'url_changefreq'",
+                "invalid 'url.changefreq'",
             ],
             'file without filename' => [
                 static function (array $c): array {
-                    unset($c['sections']['pages']['filename']);
+                    unset($c['sections']['pages']['file']['path']);
                     return $c;
                 },
-                "missing 'filename'",
+                "missing 'file.path'",
             ],
             'mask without placeholder' => [
                 static function (array $c): array {
@@ -446,13 +469,15 @@ final class ConfigValidatorTest extends TestCase
                     $c['database'] = ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite'];
                     $c['sections']['pages'] = [
                         'source' => 'sql',
-                        'sql_fetch_mode' => 'chunks',
-                        'sql_count_request' => 'SELECT COUNT(*) AS cnt FROM t',
-                        'sql_count_value' => 'cnt',
-                        'sql_data_request' => 'SELECT id FROM t',
-                        'sql_data_id' => 'id',
-                        'sql_data_lastmod' => 'NOW()',
-                        'url_location' => 'pages/%s/',
+                        'url' => ['location' => 'pages/%s/'],
+                        'sql' => [
+                            'fetch_mode' => 'chunks',
+                            'count_request' => 'SELECT COUNT(*) AS cnt FROM t',
+                            'count_value' => 'cnt',
+                            'data_request' => 'SELECT id FROM t',
+                            'data_id' => 'id',
+                            'data_lastmod' => 'NOW()',
+                        ],
                     ];
                     return $c;
                 },
@@ -463,10 +488,12 @@ final class ConfigValidatorTest extends TestCase
                     $c['database'] = ['driver' => 'sqlite', 'hostname' => '/tmp/test.sqlite'];
                     $c['sections']['pages'] = [
                         'source' => 'sql',
-                        'sql_data_request' => 'SELECT id FROM t ORDER BY id LIMIT 10',
-                        'sql_data_id' => 'id',
-                        'sql_data_lastmod' => 'NOW()',
-                        'url_location' => 'pages/%s/',
+                        'url' => ['location' => 'pages/%s/'],
+                        'sql' => [
+                            'data_request' => 'SELECT id FROM t ORDER BY id LIMIT 10',
+                            'data_id' => 'id',
+                            'data_lastmod' => 'NOW()',
+                        ],
                     ];
                     return $c;
                 },
@@ -476,10 +503,12 @@ final class ConfigValidatorTest extends TestCase
                 static function (array $c): array {
                     $c['sections']['pages'] = [
                         'source' => 'sql',
-                        'sql_data_request' => 'SELECT id FROM t ORDER BY id',
-                        'sql_data_id' => 'id',
-                        'sql_data_lastmod' => 'NOW()',
-                        'url_location' => 'pages/%s/',
+                        'url' => ['location' => 'pages/%s/'],
+                        'sql' => [
+                            'data_request' => 'SELECT id FROM t ORDER BY id',
+                            'data_id' => 'id',
+                            'data_lastmod' => 'NOW()',
+                        ],
                     ];
                     return $c;
                 },
@@ -536,7 +565,7 @@ final class ConfigValidatorTest extends TestCase
         $config = $this->sqlSectionConfig('sqlite', [], ['sql_fetch_mode' => 'chunks']);
 
         $this->expectException(ConfigException::class);
-        $this->expectExceptionMessage("missing 'sql_count_request'");
+        $this->expectExceptionMessage("missing 'sql.count_request'");
         (new ConfigValidator())->validate($config);
     }
 
@@ -557,7 +586,7 @@ final class ConfigValidatorTest extends TestCase
         $config = $this->sqlSectionConfig('pgsql');
 
         $this->expectException(ConfigException::class);
-        $this->expectExceptionMessage("missing 'sql_count_request'");
+        $this->expectExceptionMessage("missing 'sql.count_request'");
         (new ConfigValidator())->validate($config);
     }
 
@@ -579,7 +608,7 @@ final class ConfigValidatorTest extends TestCase
             (new ConfigValidator())->validate($base);
             self::fail('Expected ConfigException for chunks without count');
         } catch (ConfigException $e) {
-            self::assertStringContainsString("missing 'sql_count_request'", $e->getMessage());
+            self::assertStringContainsString("missing 'sql.count_request'", $e->getMessage());
         }
 
         $overrideStream = $this->sqlSectionConfig('sqlite', ['sql_fetch_mode' => 'chunks'], ['sql_fetch_mode' => 'stream']);
@@ -587,7 +616,7 @@ final class ConfigValidatorTest extends TestCase
 
         $overrideChunks = $this->sqlSectionConfig('sqlite', ['sql_fetch_mode' => 'stream'], ['sql_fetch_mode' => 'chunks']);
         $this->expectException(ConfigException::class);
-        $this->expectExceptionMessage("missing 'sql_count_request'");
+        $this->expectExceptionMessage("missing 'sql.count_request'");
         (new ConfigValidator())->validate($overrideChunks);
     }
 
@@ -630,51 +659,58 @@ final class ConfigValidatorTest extends TestCase
     public static function invalidCsvConfigProvider(): array
     {
         return [
-            'missing filename' => [
+            'missing path' => [
                 static function (array $c): array {
-                    unset($c['sections']['products']['filename']);
+                    unset($c['sections']['products']['csv']['path']);
                     return $c;
                 },
-                "missing 'filename'",
+                "missing 'csv.path'",
             ],
             'missing id column' => [
                 static function (array $c): array {
-                    unset($c['sections']['products']['csv_data_id']);
+                    unset($c['sections']['products']['csv']['data_id']);
                     return $c;
                 },
-                "missing 'csv_data_id'",
+                "missing 'csv.data_id'",
             ],
             'non-string column' => [
                 static function (array $c): array {
-                    $c['sections']['products']['csv_data_priority'] = 0.5;
+                    $c['sections']['products']['csv']['data_priority'] = 0.5;
                     return $c;
                 },
                 "must be a column name",
             ],
-            'delimeter typo' => [
+            'delimeter nested typo' => [
+                static function (array $c): array {
+                    $c['sections']['products']['csv']['delimeter'] = ';';
+                    return $c;
+                },
+                "did you mean 'csv.delimiter'?",
+            ],
+            'delimeter flat legacy' => [
                 static function (array $c): array {
                     $c['sections']['products']['csv_delimeter'] = ';';
                     return $c;
                 },
-                "unknown option 'csv_delimeter' (did you mean 'csv_delimiter'?)",
+                "option 'csv_delimeter' is not allowed",
             ],
             'multi-byte delimiter' => [
                 static function (array $c): array {
-                    $c['sections']['products']['csv_delimiter'] = '||';
+                    $c['sections']['products']['csv']['delimiter'] = '||';
                     return $c;
                 },
-                "'csv_delimiter' must be a single byte",
+                "'csv.delimiter' must be a single byte",
             ],
             'empty enclosure' => [
                 static function (array $c): array {
-                    $c['sections']['products']['csv_enclosure'] = '';
+                    $c['sections']['products']['csv']['enclosure'] = '';
                     return $c;
                 },
-                "'csv_enclosure' must be a single byte",
+                "'csv.enclosure' must be a single byte",
             ],
             'same delimiter and enclosure' => [
                 static function (array $c): array {
-                    $c['sections']['products']['csv_delimiter'] = '"';
+                    $c['sections']['products']['csv']['delimiter'] = '"';
                     return $c;
                 },
                 'CSV delimiter and enclosure must differ',
@@ -691,14 +727,14 @@ final class ConfigValidatorTest extends TestCase
         $loaded = ConfigLoader::load($configPath);
         $section = $loaded->sections[0];
 
-        self::assertNull($section->urlPriority);
-        self::assertNull($section->urlChangefreq);
+        self::assertNull($section->url->priority);
+        self::assertNull($section->url->changefreq);
 
         $yaml = Yaml::dump($this->baseConfig(), 10);
         file_put_contents($configPath, $yaml);
         $fileLoaded = ConfigLoader::load($configPath);
-        self::assertSame(0.5, $fileLoaded->sections[0]->urlPriority);
-        self::assertSame('never', $fileLoaded->sections[0]->urlChangefreq);
+        self::assertSame(0.5, $fileLoaded->sections[0]->url->priority);
+        self::assertSame('never', $fileLoaded->sections[0]->url->changefreq);
     }
 
     public function testOldLeadingZeroIsRejectedWithRenameHint(): void
@@ -715,5 +751,40 @@ final class ConfigValidatorTest extends TestCase
         $this->expectException(ConfigException::class);
         $this->expectExceptionMessage("Section 'pages': option 'leading_zero' was renamed to 'suffix_width'");
         (new ConfigValidator())->validate($config);
+    }
+
+    public function testLegacyFlatSectionKeysAreRejectedWithHints(): void
+    {
+        $cases = [
+            [$this->baseConfig(['url_location' => 'pages/%s/']), "use 'url.location'"],
+            [$this->baseConfig(['sql_data_request' => 'SELECT 1']), "use 'sql.data_request'"],
+            [$this->baseConfig(['filename' => 'pages.txt']), "use 'file.path'"],
+            [$this->csvConfig(['filename' => 'products.csv']), "use 'csv.path'"],
+            [$this->baseConfig(['sleep_between_chunks' => 10]), "use 'sleep.between_chunks'"],
+            [$this->baseConfig(['offset' => 5]), "use 'sql.offset'"],
+        ];
+
+        foreach ($cases as [$config, $expected]) {
+            try {
+                (new ConfigValidator())->validate($config);
+                self::fail("Expected ConfigException containing {$expected}");
+            } catch (ConfigException $e) {
+                self::assertStringContainsString($expected, $e->getMessage());
+            }
+        }
+    }
+
+    public function testUnknownKeysProduceWarningsAndAreIgnored(): void
+    {
+        $config = $this->baseConfig();
+        $config['sections']['pages']['foo'] = 'bar';
+        $config['sections']['pages']['url']['baz'] = 1;
+
+        $validator = new ConfigValidator();
+        $validator->validate($config);
+        $warnings = $validator->getWarnings();
+
+        self::assertTrue(array_filter($warnings, static fn(string $w): bool => str_contains($w, "unknown option 'foo'")) !== []);
+        self::assertTrue(array_filter($warnings, static fn(string $w): bool => str_contains($w, "unknown option 'url.baz'")) !== []);
     }
 }

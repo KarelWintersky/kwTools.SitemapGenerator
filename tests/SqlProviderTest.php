@@ -41,15 +41,28 @@ final class SqlProviderTest extends TestCase
 
     private function section(array $raw = []): Section
     {
-        return Section::fromArray('articles', array_replace([
+        $config = [
             'source' => 'sql',
-            'sql_count_request' => 'SELECT COUNT(id) AS cnt FROM articles',
-            'sql_count_value' => 'cnt',
-            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-            'sql_data_id' => 'id',
-            'sql_data_lastmod' => 'cdate',
-            'url_location' => 'articles/%s/',
-        ], $raw));
+            'url' => ['location' => 'articles/%s/'],
+            'sql' => [
+                'count_request' => 'SELECT COUNT(id) AS cnt FROM articles',
+                'count_value' => 'cnt',
+                'data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'data_id' => 'id',
+                'data_lastmod' => 'cdate',
+            ],
+        ];
+        foreach ($raw as $key => $value) {
+            if (str_starts_with((string)$key, 'sql_')) {
+                $config['sql'][substr((string)$key, 4)] = $value;
+            } elseif ($key === 'url_location') {
+                $config['url']['location'] = $value;
+            } else {
+                $config[$key] = $value;
+            }
+        }
+
+        return Section::fromArray('articles', $config);
     }
 
     public function testYieldsUrlsInChunks(): void
@@ -207,12 +220,14 @@ final class SqlProviderTest extends TestCase
     {
         $section = Section::fromArray('articles', [
             'source' => 'sql',
-            'sql_count_request' => 'SELECT * FROM nonexistent_table',
-            'sql_count_value' => 'cnt',
-            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-            'sql_data_id' => 'id',
-            'sql_data_lastmod' => 'cdate',
-            'url_location' => 'articles/%s/',
+            'url' => ['location' => 'articles/%s/'],
+            'sql' => [
+                'count_request' => 'SELECT * FROM nonexistent_table',
+                'count_value' => 'cnt',
+                'data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'data_id' => 'id',
+                'data_lastmod' => 'cdate',
+            ],
         ]);
 
         $provider = new SqlProvider($this->connector(), $section, 10, 0, null, 0, 0, SqlProvider::FETCH_MODE_STREAM);
@@ -225,10 +240,12 @@ final class SqlProviderTest extends TestCase
     {
         $section = Section::fromArray('articles', [
             'source' => 'sql',
-            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-            'sql_data_id' => 'id',
-            'sql_data_lastmod' => 'cdate',
-            'url_location' => 'articles/%s/',
+            'url' => ['location' => 'articles/%s/'],
+            'sql' => [
+                'data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'data_id' => 'id',
+                'data_lastmod' => 'cdate',
+            ],
         ]);
 
         $provider = new SqlProvider($this->connector(), $section, 10, 0);
@@ -281,10 +298,12 @@ final class SqlProviderTest extends TestCase
     {
         $section = Section::fromArray('articles', [
             'source' => 'sql',
-            'sql_data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
-            'sql_data_id' => 'id',
-            'sql_data_lastmod' => 'cdate',
-            'url_location' => 'articles/%s/',
+            'url' => ['location' => 'articles/%s/'],
+            'sql' => [
+                'data_request' => 'SELECT id, cdate FROM articles ORDER BY id',
+                'data_id' => 'id',
+                'data_lastmod' => 'cdate',
+            ],
         ]);
 
         $provider = new SqlProvider(
@@ -299,7 +318,7 @@ final class SqlProviderTest extends TestCase
         );
 
         $this->expectException(SitemapGeneratorException::class);
-        $this->expectExceptionMessage("missing required option 'sql_count_request'");
+        $this->expectExceptionMessage("missing required option 'sql.count_request'");
         iterator_to_array($provider->yieldUrls());
     }
 }

@@ -29,8 +29,8 @@ final class SingleFileConfigValidatorTest extends TestCase
             'sections' => [
                 'pages' => [
                     'source' => 'file',
-                    'filename' => 'pages.txt',
-                    'url_location' => 'pages/%s/',
+                    'file' => ['path' => 'pages.txt'],
+                    'url' => ['location' => 'pages/%s/'],
                 ],
             ],
         ];
@@ -39,30 +39,52 @@ final class SingleFileConfigValidatorTest extends TestCase
     public function testAllowedKeysAreValid(): void
     {
         $config = $this->baseConfig();
+        $config['database'] = [
+            'driver' => 'sqlite',
+            'hostname' => '/tmp/test.sqlite',
+        ];
         $config['sections'] = [
             'pages' => [
                 'enabled' => true,
                 'source' => 'file',
-                'filename' => 'pages.txt',
-                'url_location' => 'pages/%s/',
-                'url_priority' => 0.5,
-                'url_changefreq' => 'weekly',
                 'lastmod' => 'NOW()',
-                'sleep_between_sections' => 0,
-                'sleep_between_chunks' => 0,
+                'file' => ['path' => 'pages.txt'],
+                'url' => [
+                    'location' => 'pages/%s/',
+                    'priority' => 0.5,
+                    'changefreq' => 'weekly',
+                ],
+                'sleep' => [
+                    'between_sections' => 0,
+                    'between_chunks' => 0,
+                ],
             ],
             'products' => [
                 'source' => 'csv',
-                'filename' => 'products.csv',
-                'csv_data_id' => 'slug',
-                'csv_data_lastmod' => 'updated',
-                'csv_data_changefreq' => 'freq',
-                'csv_data_priority' => 'weight',
-                'csv_delimiter' => ',',
-                'csv_enclosure' => '"',
-                'offset' => 0,
-                'limit' => 0,
-                'url_location' => 'products/%s/',
+                'csv' => [
+                    'path' => 'products.csv',
+                    'data_id' => 'slug',
+                    'data_lastmod' => 'updated',
+                    'data_changefreq' => 'freq',
+                    'data_priority' => 'weight',
+                    'delimiter' => ',',
+                    'enclosure' => '"',
+                ],
+                'url' => ['location' => 'products/%s/'],
+            ],
+            'articles' => [
+                'source' => 'sql',
+                'sql' => [
+                    'fetch_mode' => 'stream',
+                    'offset' => 0,
+                    'limit' => 0,
+                    'count_request' => 'SELECT COUNT(*) AS cnt FROM t',
+                    'count_value' => 'cnt',
+                    'data_request' => 'SELECT id FROM t ORDER BY id',
+                    'data_id' => 'id',
+                    'data_lastmod' => 'NOW()',
+                ],
+                'url' => ['location' => 'articles/%s/'],
             ],
         ];
 

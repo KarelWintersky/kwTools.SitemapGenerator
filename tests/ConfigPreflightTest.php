@@ -19,8 +19,10 @@ final class ConfigPreflightTest extends TestCase
         $sections ??= <<<YAML
   pages:
     source: 'file'
-    filename: 'pages.txt'
-    url_location: 'pages/%s/'
+    file:
+      path: 'pages.txt'
+    url:
+      location: 'pages/%s/'
 YAML;
 
         $refresh = $rotation ? "  refresh_interval: '24h'\n" : '';
@@ -61,8 +63,10 @@ YAML;
         $configPath = $this->writeConfig($dir, <<<YAML
   pages:
     source: 'file'
-    filename: 'missing.txt'
-    url_location: 'pages/%s/'
+    file:
+      path: 'missing.txt'
+    url:
+      location: 'pages/%s/'
 YAML);
         $config = ConfigLoader::load($configPath);
 
@@ -78,8 +82,10 @@ YAML);
   pages:
     enabled: 0
     source: 'file'
-    filename: 'missing.txt'
-    url_location: 'pages/%s/'
+    file:
+      path: 'missing.txt'
+    url:
+      location: 'pages/%s/'
 YAML);
         $config = ConfigLoader::load($configPath);
 
@@ -130,9 +136,11 @@ YAML);
         $configPath = $this->writeConfig($dir, <<<YAML
   products:
     source: 'csv'
-    filename: 'missing.csv'
-    csv_data_id: 'slug'
-    url_location: 'products/%s/'
+    csv:
+      path: 'missing.csv'
+      data_id: 'slug'
+    url:
+      location: 'products/%s/'
 YAML);
         $config = ConfigLoader::load($configPath);
 
@@ -148,9 +156,11 @@ YAML);
         $configPath = $this->writeConfig($dir, <<<YAML
   products:
     source: 'csv'
-    filename: 'products.csv'
-    csv_data_id: 'slug'
-    url_location: 'products/%s/'
+    csv:
+      path: 'products.csv'
+      data_id: 'slug'
+    url:
+      location: 'products/%s/'
 YAML);
         $config = ConfigLoader::load($configPath);
 

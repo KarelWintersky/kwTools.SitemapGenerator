@@ -137,28 +137,31 @@ sections:
     radical: 'articles'
     filename_mask: 'articles-%s'
     suffix_width: 2                # общее число цифр: 00, 01, ...
-    offset: 0
-    limit: 0
     starting_suffix: 1
     refresh_interval: 0
-    sql_fetch_mode: 'auto'
+    lastmod: 'NOW()'
     # Переопределения глобальных/секционных настроек (опционально):
     use_gzip: true
     sitemaps_storage: '/var/www/example.com/sitemaps/'
     site_href: 'https://example.com/'
-    sleep_between_sections: 0
-    sleep_between_chunks: 0
-    # ORDER BY обязателен; LIMIT добавляется автоматически
-    sql_data_request: 'SELECT id, cdate FROM articles ORDER BY id'
-    sql_data_id: 'id'
-    sql_data_lastmod: 'cdate'   # или 'NOW()'
-    # Для sql_fetch_mode: chunks обязательны (для stream не нужны):
-    # sql_count_request: 'SELECT COUNT(id) AS cnt FROM articles'
-    # sql_count_value: 'cnt'
-    url_location: 'articles/%s/'
-    url_priority: {{PRIORITY}}
-    url_changefreq: '{{CHANGEFREQ}}'
-    lastmod: 'NOW()'
+    sleep:
+      between_sections: 0
+      between_chunks: 0
+    url:
+      location: 'articles/%s/'
+      priority: {{PRIORITY}}
+      changefreq: '{{CHANGEFREQ}}'
+    sql:
+      fetch_mode: 'auto'
+      offset: 0
+      limit: 0
+      # ORDER BY обязателен; LIMIT добавляется автоматически
+      data_request: 'SELECT id, cdate FROM articles ORDER BY id'
+      data_id: 'id'
+      data_lastmod: 'cdate'   # или 'NOW()'
+      # Для sql.fetch_mode: chunks обязательны (для stream не нужны):
+      # count_request: 'SELECT COUNT(id) AS cnt FROM articles'
+      # count_value: 'cnt'
 
   # Пример SQL-секции с ротацией: refresh_interval > 0 требует ведения state-файла
   articles_today:
@@ -167,17 +170,19 @@ sections:
     radical: 'articles_today'
     filename_mask: 'articles-today-%s'
     suffix_width: 2                # общее число цифр: 00, 01, ...
-    offset: 0
-    limit: 1000
     starting_suffix: 0
     refresh_interval: '10m'       # включает state-файл (по умолчанию <имя_конфига>.state.json)
-    sql_fetch_mode: 'auto'
-    sql_data_request: 'SELECT id, cdate FROM articles WHERE actual = 1 ORDER BY id'
-    sql_data_id: 'id'
-    sql_data_lastmod: 'cdate'
-    url_location: 'articles/%s/'
-    url_priority: 0.8
-    url_changefreq: 'hourly'
+    url:
+      location: 'articles/%s/'
+      priority: 0.8
+      changefreq: 'hourly'
+    sql:
+      fetch_mode: 'auto'
+      offset: 0
+      limit: 1000
+      data_request: 'SELECT id, cdate FROM articles WHERE actual = 1 ORDER BY id'
+      data_id: 'id'
+      data_lastmod: 'cdate'
 
   # Пример file-секции
   pages:
@@ -185,40 +190,45 @@ sections:
     source: 'file'
     radical: 'pages'
     filename_mask: 'pages-%s'
-    filename: '$/data/pages.txt'   # '$' — каталог конфигурации
     suffix_width: 2
     refresh_interval: '24h'        # также включает ведение state-файла
-    url_location: 'pages/%s/'
-    url_priority: 0.5
-    url_changefreq: 'weekly'
     lastmod: 'NOW()'
+    file:
+      path: '$/data/pages.txt'   # '$' — каталог конфигурации
+    url:
+      location: 'pages/%s/'
+      priority: 0.5
+      changefreq: 'weekly'
 
-  # Пример CSV-секции (колонки ищутся по заголовку; delimiter только csv_delimiter)
+  # Пример CSV-секции (колонки ищутся по заголовку; delimiter только csv.delimiter)
   products:
     enabled: true
     source: 'csv'
     radical: 'products'
-    filename: '$/data/products.csv'
-    csv_data_id: 'slug'
-    csv_data_lastmod: 'updated'
-    csv_data_changefreq: 'frequency'
-    csv_data_priority: 'weight'
-    csv_delimiter: ','
-    csv_enclosure: '"'
-    url_location: 'products/%s/'
-    url_priority: 0.5
-    url_changefreq: 'weekly'
     lastmod: 'NOW()'
+    csv:
+      path: '$/data/products.csv'
+      data_id: 'slug'
+      data_lastmod: 'updated'
+      data_changefreq: 'frequency'
+      data_priority: 'weight'
+      delimiter: ','
+      enclosure: '"'
+    url:
+      location: 'products/%s/'
+      priority: 0.5
+      changefreq: 'weekly'
 
   # Пример явной root-секции (обычно достаточно root_page выше):
   # root:
   #   enabled: true
   #   source: 'root'
   #   radical: 'root'
-  #   url_location: '%s'
-  #   url_priority: 1
-  #   url_changefreq: 'always'
   #   lastmod: 'NOW()'
+  #   url:
+  #     location: '%s'
+  #     priority: 1
+  #     changefreq: 'always'
 YAML;
     }
 }

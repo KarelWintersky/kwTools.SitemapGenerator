@@ -60,10 +60,10 @@ final class SingleFileGenerator
                     $rowChangefreq = $urlData[3] ?? null;
                     $rowPriority = $urlData[4] ?? null;
 
-                    $changefreq = $rowChangefreq ?? $section->urlChangefreq;
+                    $changefreq = $rowChangefreq ?? $section->url->changefreq;
                     $priority = $rowPriority;
                     if ($priority === null) {
-                        $priority = $section->urlPriority;
+                        $priority = $section->url->priority;
                     } else {
                         $priority = (float)$priority;
                     }
@@ -78,7 +78,9 @@ final class SingleFileGenerator
                     . "Consumed time: " . round(microtime(true) - $start, 2) . " sec."
                 );
 
-                $sleepAfterSection = $section->sleepBetweenSections ?? $global->sleepBetweenSections;
+                $sleepAfterSection = $section->sleep !== null && $section->sleep->betweenSections !== null
+                    ? $section->sleep->betweenSections
+                    : $global->sleepBetweenSections;
                 if ($sleepAfterSection > 0) {
                     $this->messenger->info("  ...Sleeping for {$sleepAfterSection} ms.");
                     usleep($sleepAfterSection * 1000);
@@ -114,9 +116,11 @@ final class SingleFileGenerator
                 'enabled' => 1,
                 'source' => Section::SOURCE_ROOT,
                 'radical' => $this->config->global->rootPageFilePrefix,
-                'url_location' => '%s',
-                'url_priority' => 1,
-                'url_changefreq' => 'always',
+                'url' => [
+                    'location' => '%s',
+                    'priority' => 1,
+                    'changefreq' => 'always',
+                ],
                 'lastmod' => 'NOW()',
             ]);
         }
@@ -161,10 +165,16 @@ final class SingleFileGenerator
                 ),
                 section: $section,
                 limitUrls: $this->config->global->urlsPerFile,
-                sleepBetweenChunks: $section->sleepBetweenChunks ?? $globalSleepChunks,
+                sleepBetweenChunks: $section->sleep !== null && $section->sleep->betweenChunks !== null
+                    ? $section->sleep->betweenChunks
+                    : $globalSleepChunks,
                 messenger: $this->messenger,
-                offset: $section->offset ?? $this->config->global->offset,
-                limit: $section->limit ?? $this->config->global->limit,
+                offset: $section->sql !== null && $section->sql->offset !== null
+                    ? $section->sql->offset
+                    : $this->config->global->offset,
+                limit: $section->sql !== null && $section->sql->limit !== null
+                    ? $section->sql->limit
+                    : $this->config->global->limit,
                 fetchMode: ConfigRules::effectiveSqlFetchMode($this->config, $section),
             ),
             Section::SOURCE_CSV => new CsvProvider($section, $this->config->configDir),

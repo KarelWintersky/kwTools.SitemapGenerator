@@ -1,4 +1,4 @@
-# Пример конфигурации Sitemap Generator 2.204.x в режиме output.single_file
+# Пример конфигурации Sitemap Generator 2.206.x в режиме output.single_file
 # Все включённые секции сливаются в один <urlset>, который пишется прямо в output.index_file.
 # В этом режиме в секциях разрешён только ограниченный набор ключей (см. README).
 
@@ -47,39 +47,46 @@ sections:
   articles:
     enabled: true
     source: 'sql'
-    offset: 0
-    limit: 0
-    sql_fetch_mode: 'auto'
-    sql_data_request: 'SELECT id, cdate FROM articles ORDER BY id'
-    sql_data_id: 'id'
-    sql_data_lastmod: 'cdate'
-    url_location: 'articles/%s/'
-    url_priority: 0.5
-    url_changefreq: 'daily'
     lastmod: 'NOW()'
-    sleep_between_chunks: 200
+    url:
+      location: 'articles/%s/'
+      priority: 0.5
+      changefreq: 'daily'
+    sql:
+      fetch_mode: 'auto'
+      offset: 0
+      limit: 0
+      data_request: 'SELECT id, cdate FROM articles ORDER BY id'
+      data_id: 'id'
+      data_lastmod: 'cdate'
+    sleep:
+      between_chunks: 200
 
   # --- CSV-секция (колонки и per-row метаданные) ---
   products:
     enabled: true
     source: 'csv'
-    filename: '$/data.products.csv'
-    csv_data_id: 'slug'
-    csv_data_lastmod: 'updated'
-    csv_data_changefreq: 'frequency'
-    csv_data_priority: 'weight'
-    csv_delimiter: ','
-    csv_enclosure: '"'
-    url_location: 'products/%s/'
-    url_priority: 0.5
-    url_changefreq: 'weekly'
+    url:
+      location: 'products/%s/'
+      priority: 0.5
+      changefreq: 'weekly'
+    csv:
+      path: '$/data.products.csv'
+      data_id: 'slug'
+      data_lastmod: 'updated'
+      data_changefreq: 'frequency'
+      data_priority: 'weight'
+      delimiter: ','
+      enclosure: '"'
 
   # --- file-секция ---
   countries:
     enabled: true
     source: 'file'
-    filename: '$/data.countries.txt'
-    url_location: 'countries/%s/'
-    url_priority: 0.5
-    url_changefreq: 'weekly'
     lastmod: 'NOW()'
+    url:
+      location: 'countries/%s/'
+      priority: 0.5
+      changefreq: 'weekly'
+    file:
+      path: '$/data.countries.txt'

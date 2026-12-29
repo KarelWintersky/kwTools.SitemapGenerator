@@ -45,11 +45,13 @@ sections:
   pages:
     source: 'file'
     radical: 'pages'
-    filename: 'pages.txt'
-    url_location: 'pages/%s/'
-    url_priority: '0.5'
-    url_changefreq: 'weekly'
     lastmod: '2024-01-02 10:00:00'
+    file:
+      path: 'pages.txt'
+    url:
+      location: 'pages/%s/'
+      priority: '0.5'
+      changefreq: 'weekly'
 YAML;
 
         $path = $dir . '/config.yaml';
@@ -79,9 +81,11 @@ output:
   pages:
     source: 'file'
     radical: 'pages'
-    filename: 'pages.txt'
-    url_location: 'pages/%s/'
     lastmod: '2024-01-02 10:00:00'
+    file:
+      path: 'pages.txt'
+    url:
+      location: 'pages/%s/'
 YAML;
 
         $path = $dir . '/config.yaml';
@@ -247,7 +251,7 @@ YAML;
         file_put_contents($dir . '/pages.txt', "delta\n");
         file_put_contents($dir . '/other.txt', "one\n");
         $configText = (string)file_get_contents($configPath);
-        $configText .= "\n  other:\n    source: 'file'\n    radical: 'other'\n    filename: 'other.txt'\n    url_location: 'other/%s/'\n    lastmod: '2024-01-02 10:00:00'\n";
+        $configText .= "\n  other:\n    source: 'file'\n    radical: 'other'\n    lastmod: '2024-01-02 10:00:00'\n    file:\n      path: 'other.txt'\n    url:\n      location: 'other/%s/'\n";
         file_put_contents($configPath, $configText);
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false), null, false, ['pages']))->generate();
@@ -264,7 +268,7 @@ YAML;
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
 
-        $configText = str_replace("url_location: 'pages/%s/'", "url_location: 'articles/%s/'", (string)file_get_contents($configPath));
+        $configText = str_replace("location: 'pages/%s/'", "location: 'articles/%s/'", (string)file_get_contents($configPath));
         file_put_contents($configPath, $configText);
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
@@ -329,10 +333,12 @@ sections:
   articles:
     source: 'sql'
     radical: 'articles'
-    sql_data_request: 'SELECT id, cdate FROM articles ORDER BY id'
-    sql_data_id: 'id'
-    sql_data_lastmod: 'cdate'
-    url_location: 'articles/%s/'
+    url:
+      location: 'articles/%s/'
+    sql:
+      data_request: 'SELECT id, cdate FROM articles ORDER BY id'
+      data_id: 'id'
+      data_lastmod: 'cdate'
 YAML;
         $path = $dir . '/config.yaml';
         file_put_contents($path, $config);
@@ -456,7 +462,7 @@ YAML;
 
         file_put_contents($dir . '/other.txt', "one\n");
         $configText = (string)file_get_contents($configPath);
-        $configText .= "\n  other:\n    source: 'file'\n    radical: 'other'\n    filename: 'other.txt'\n    url_location: 'other/%s/'\n    lastmod: '2024-01-02 10:00:00'\n";
+        $configText .= "\n  other:\n    source: 'file'\n    radical: 'other'\n    lastmod: '2024-01-02 10:00:00'\n    file:\n      path: 'other.txt'\n    url:\n      location: 'other/%s/'\n";
         file_put_contents($configPath, $configText);
 
         (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
@@ -510,16 +516,18 @@ sections:
   products:
     source: 'csv'
     radical: 'products'
-    filename: 'pages.csv'
-    csv_delimiter: ';'
-    csv_data_id: 'slug'
-    csv_data_lastmod: 'date'
-    csv_data_changefreq: 'freq'
-    csv_data_priority: 'weight'
-    url_location: 'products/%s/'
-    url_changefreq: 'weekly'
-    url_priority: 0.7
     lastmod: '2024-02-02'
+    csv:
+      path: 'pages.csv'
+      delimiter: ';'
+      data_id: 'slug'
+      data_lastmod: 'date'
+      data_changefreq: 'freq'
+      data_priority: 'weight'
+    url:
+      location: 'products/%s/'
+      changefreq: 'weekly'
+      priority: 0.7
 YAML;
         $configPath = $dir . '/config.yaml';
         file_put_contents($configPath, $config);
@@ -570,10 +578,12 @@ output:
 sections:
   pages:
     source: 'csv'
-    filename: 'pages.csv'
-    csv_data_id: 'slug'
-    csv_data_lastmod: 'date'
-    url_location: 'pages/%s/'
+    csv:
+      path: 'pages.csv'
+      data_id: 'slug'
+      data_lastmod: 'date'
+    url:
+      location: 'pages/%s/'
 YAML;
         $configPath = $dir . '/config.yaml';
         file_put_contents($configPath, $config);

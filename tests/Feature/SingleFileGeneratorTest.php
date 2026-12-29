@@ -57,22 +57,28 @@ final class SingleFileGeneratorTest extends TestCase
         $configPath = $this->writeConfig($dir, [
             'pages' => [
                 'source' => 'file',
-                'filename' => 'pages.txt',
-                'url_location' => 'pages/%s/',
                 'lastmod' => '2024-01-02',
-                'url_priority' => 0.4,
-                'url_changefreq' => 'weekly',
+                'file' => ['path' => 'pages.txt'],
+                'url' => [
+                    'location' => 'pages/%s/',
+                    'priority' => 0.4,
+                    'changefreq' => 'weekly',
+                ],
             ],
             'products' => [
                 'source' => 'csv',
-                'filename' => 'products.csv',
-                'csv_data_id' => 'slug',
-                'csv_data_lastmod' => 'updated',
-                'csv_data_changefreq' => 'frequency',
-                'csv_data_priority' => 'weight',
-                'url_location' => 'products/%s/',
-                'url_priority' => 0.6,
-                'url_changefreq' => 'monthly',
+                'csv' => [
+                    'path' => 'products.csv',
+                    'data_id' => 'slug',
+                    'data_lastmod' => 'updated',
+                    'data_changefreq' => 'frequency',
+                    'data_priority' => 'weight',
+                ],
+                'url' => [
+                    'location' => 'products/%s/',
+                    'priority' => 0.6,
+                    'changefreq' => 'monthly',
+                ],
             ],
         ]);
 
@@ -128,8 +134,8 @@ final class SingleFileGeneratorTest extends TestCase
         $configPath = $this->writeConfig($dir, [
             'pages' => [
                 'source' => 'file',
-                'filename' => 'pages.txt',
-                'url_location' => 'pages/%s/',
+                'file' => ['path' => 'pages.txt'],
+                'url' => ['location' => 'pages/%s/'],
             ],
         ], ['urls_per_file' => 1]);
         mkdir($dir . '/out');
@@ -153,8 +159,8 @@ final class SingleFileGeneratorTest extends TestCase
         $configPath = $this->writeConfig($dir, [
             'pages' => [
                 'source' => 'file',
-                'filename' => 'pages.txt',
-                'url_location' => 'pages/%s/',
+                'file' => ['path' => 'pages.txt'],
+                'url' => ['location' => 'pages/%s/'],
             ],
         ]);
         $config = ConfigLoader::load($configPath);
@@ -176,8 +182,8 @@ final class SingleFileGeneratorTest extends TestCase
         $configPath = $this->writeConfig($dir, [
             'pages' => [
                 'source' => 'file',
-                'filename' => 'pages.txt',
-                'url_location' => 'pages/%s/',
+                'file' => ['path' => 'pages.txt'],
+                'url' => ['location' => 'pages/%s/'],
             ],
         ], [], false);
         mkdir($dir . '/out');

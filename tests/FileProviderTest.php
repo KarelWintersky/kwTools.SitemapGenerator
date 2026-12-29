@@ -17,8 +17,8 @@ final class FileProviderTest extends TestCase
 
         $section = Section::fromArray('pages', [
             'source' => 'file',
-            'filename' => 'pages.txt',
-            'url_location' => 'pages/%s/',
+            'file' => ['path' => 'pages.txt'],
+            'url' => ['location' => 'pages/%s/'],
             'lastmod' => 'NOW()',
         ]);
 
@@ -38,8 +38,8 @@ final class FileProviderTest extends TestCase
 
         $section = Section::fromArray('pages', [
             'source' => 'file',
-            'filename' => '$/pages.txt',
-            'url_location' => 'pages/%s/',
+            'file' => ['path' => '$/pages.txt'],
+            'url' => ['location' => 'pages/%s/'],
             'lastmod' => '2024-01-02',
         ]);
 
@@ -53,8 +53,8 @@ final class FileProviderTest extends TestCase
         $dir = $this->createTempDir();
         $section = Section::fromArray('pages', [
             'source' => 'file',
-            'filename' => 'missing.txt',
-            'url_location' => 'pages/%s/',
+            'file' => ['path' => 'missing.txt'],
+            'url' => ['location' => 'pages/%s/'],
         ]);
 
         $this->expectException(ConfigException::class);

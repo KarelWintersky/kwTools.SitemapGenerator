@@ -224,12 +224,18 @@ final class Generator
 
     private function effectiveOffset(Section $section): int
     {
-        return $section->offset ?? $this->config->global->offset;
+        if ($section->sql !== null && $section->sql->offset !== null) {
+            return $section->sql->offset;
+        }
+        return $this->config->global->offset;
     }
 
     private function effectiveLimit(Section $section): int
     {
-        return $section->limit ?? $this->config->global->limit;
+        if ($section->sql !== null && $section->sql->limit !== null) {
+            return $section->sql->limit;
+        }
+        return $this->config->global->limit;
     }
 
     private function effectiveStartingSuffix(Section $section): int
@@ -248,15 +254,15 @@ final class Generator
     private function buildSourceInfo(Section $section): array
     {
         if ($section->source === Section::SOURCE_SQL) {
-            $raw = $section->raw;
+            $sql = $section->sql;
             return [
                 'type' => 'sql',
                 'sql_fetch_mode' => ConfigRules::effectiveSqlFetchMode($this->config, $section),
-                'data_request' => $raw['sql_data_request'] ?? '',
-                'count_request' => $raw['sql_count_request'] ?? null,
-                'count_value' => $raw['sql_count_value'] ?? null,
-                'data_id' => $raw['sql_data_id'] ?? '',
-                'data_lastmod' => $raw['sql_data_lastmod'] ?? '',
+                'data_request' => $sql !== null ? $sql->dataRequest : '',
+                'count_request' => $sql !== null ? $sql->countRequest : null,
+                'count_value' => $sql !== null ? $sql->countValue : null,
+                'data_id' => $sql !== null ? $sql->dataId : '',
+                'data_lastmod' => $sql !== null ? $sql->dataLastmod : '',
                 'offset' => $this->effectiveOffset($section),
                 'limit' => $this->effectiveLimit($section),
             ];
@@ -291,8 +297,7 @@ final class Generator
         $raw = $section->raw;
         unset(
             $raw['refresh_interval'],
-            $raw['sleep_between_sections'],
-            $raw['sleep_between_chunks'],
+            $raw['sleep'],
             $raw['enabled']
         );
 
@@ -302,9 +307,9 @@ final class Generator
             'raw' => $raw,
             'source_info' => $sourceInfo,
             'radical' => $section->radical,
-            'url_location' => $section->urlLocation,
-            'url_priority' => $section->urlPriority,
-            'url_changefreq' => $section->urlChangefreq,
+            'url_location' => $section->url->location,
+            'url_priority' => $section->url->priority,
+            'url_changefreq' => $section->url->changefreq,
             'lastmod' => $section->lastmod,
             'storage' => $section->sitemapsStorage ?? $global->outputDirectory,
             'site_href' => $section->siteHref ?? $global->href,
@@ -514,9 +519,11 @@ final class Generator
                 'enabled' => 1,
                 'source' => Section::SOURCE_ROOT,
                 'radical' => $this->config->global->rootPageFilePrefix,
-                'url_location' => '%s',
-                'url_priority' => 1,
-                'url_changefreq' => 'always',
+                'url' => [
+                    'location' => '%s',
+                    'priority' => 1,
+                    'changefreq' => 'always',
+                ],
                 'lastmod' => 'NOW()',
             ]);
         }
@@ -615,8 +622,8 @@ final class Generator
             domain: $section->siteHref ?? $global->href,
             name: $section->radical,
             separator: $global->outputFilenameSeparator,
-            priority: $section->urlPriority,
-            changefreq: $section->urlChangefreq,
+            priority: $section->url->priority,
+            changefreq: $section->url->changefreq,
             useGzip: $section->useGzip ?? $global->outputGzip,
             maxSize: $global->bytesPerFile,
             maxLinks: $global->urlsPerFile,
@@ -654,7 +661,9 @@ final class Generator
             . "Consumed time: " . round(microtime(true) - $start, 2) . " sec."
         );
 
-        $sleepAfterSection = $section->sleepBetweenSections ?? $global->sleepBetweenSections;
+        $sleepAfterSection = $section->sleep !== null && $section->sleep->betweenSections !== null
+            ? $section->sleep->betweenSections
+            : $global->sleepBetweenSections;
         if ($sleepAfterSection > 0) {
             $this->messenger->info("  ...Sleeping for {$sleepAfterSection} ms.");
             usleep($sleepAfterSection * 1000);
@@ -674,7 +683,9 @@ final class Generator
                 ),
                 section: $section,
                 limitUrls: $this->config->global->urlsPerFile,
-                sleepBetweenChunks: $section->sleepBetweenChunks ?? $globalSleepChunks,
+                sleepBetweenChunks: $section->sleep !== null && $section->sleep->betweenChunks !== null
+                    ? $section->sleep->betweenChunks
+                    : $globalSleepChunks,
                 messenger: $this->messenger,
                 offset: $this->effectiveOffset($section),
                 limit: $this->effectiveLimit($section),

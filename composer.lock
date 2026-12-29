@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a19a9a27b5dbdff5f1f90fee5f244a4d",
+    "content-hash": "787a46085ffbbba3ab3938fbd0325e71",
     "packages": [
         {
             "name": "karelwintersky/arris.database",
-            "version": "2.5.1",
+            "version": "2.100.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ArrisFramework/Arris.Database.git",
-                "reference": "e1b67065125a623df4de8d5fc014e5adc221ced8"
+                "reference": "9c7562b551a06c9e82be380caffc93c8b4cf49bd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ArrisFramework/Arris.Database/zipball/e1b67065125a623df4de8d5fc014e5adc221ced8",
-                "reference": "e1b67065125a623df4de8d5fc014e5adc221ced8",
+                "url": "https://api.github.com/repos/ArrisFramework/Arris.Database/zipball/9c7562b551a06c9e82be380caffc93c8b4cf49bd",
+                "reference": "9c7562b551a06c9e82be380caffc93c8b4cf49bd",
                 "shasum": ""
             },
             "require": {
@@ -35,10 +35,8 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "Arris\\": [
-                        "sources",
-                        "interfaces"
-                    ]
+                    "Arris\\": "sources",
+                    "Tests\\": "tests"
                 }
             },
             "notification-url": "https://packagist.org/downloads/",
@@ -57,22 +55,23 @@
             ],
             "support": {
                 "issues": "https://github.com/ArrisFramework/Arris.Database/issues",
-                "source": "https://github.com/ArrisFramework/Arris.Database/tree/2.5.1"
+                "source": "https://github.com/ArrisFramework/Arris.Database/tree/2.100.0"
             },
-            "time": "2026-02-26T22:48:16+00:00"
+            "time": "2026-11-20T08:01:41+00:00",
+            "published-time": "2026-11-20T08:58:59+00:00"
         },
         {
             "name": "karelwintersky/arris.toolkit.cli-console",
-            "version": "1.4.1",
+            "version": "1.8.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ArrisFramework/Arris.Toolkit.CLIConsole.git",
-                "reference": "89c63055b5d9caba4fd2b6a053775625d0faa5dc"
+                "reference": "6fcf7e4a5dd3e87a2c9cf4d3c935fcc9e57c6829"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ArrisFramework/Arris.Toolkit.CLIConsole/zipball/89c63055b5d9caba4fd2b6a053775625d0faa5dc",
-                "reference": "89c63055b5d9caba4fd2b6a053775625d0faa5dc",
+                "url": "https://api.github.com/repos/ArrisFramework/Arris.Toolkit.CLIConsole/zipball/6fcf7e4a5dd3e87a2c9cf4d3c935fcc9e57c6829",
+                "reference": "6fcf7e4a5dd3e87a2c9cf4d3c935fcc9e57c6829",
                 "shasum": ""
             },
             "require": {
@@ -110,9 +109,10 @@
             ],
             "support": {
                 "issues": "https://github.com/ArrisFramework/Arris.Toolkit.CLIConsole/issues",
-                "source": "https://github.com/ArrisFramework/Arris.Toolkit.CLIConsole/tree/1.4.1"
+                "source": "https://github.com/ArrisFramework/Arris.Toolkit.CLIConsole/tree/1.8.0"
             },
-            "time": "2026-06-13T23:45:45+00:00"
+            "time": "2026-12-19T17:53:41+00:00",
+            "published-time": "2026-12-19T17:55:21+00:00"
         },
         {
             "name": "psr/log",

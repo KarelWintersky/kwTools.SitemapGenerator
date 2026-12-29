@@ -54,9 +54,9 @@ final class CliCommandTest extends TestCase
                 'pages' => [
                     'source' => 'file',
                     'radical' => 'pages',
-                    'filename' => $filename,
-                    'url_location' => 'pages/%s/',
                     'lastmod' => '2024-01-02 10:00:00',
+                    'file' => ['path' => $filename],
+                    'url' => ['location' => 'pages/%s/'],
                 ],
             ],
         ];

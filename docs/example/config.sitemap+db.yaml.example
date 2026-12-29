@@ -1,4 +1,4 @@
-# Пример конфигурации Sitemap Generator 2.200.x (YAML)
+# Пример конфигурации Sitemap Generator 2.206.x (YAML)
 
 # [ОБЯЗАТЕЛЬНАЯ СЕКЦИЯ] Глобальные настройки
 global:
@@ -86,17 +86,20 @@ sections:
     radical: 'articles'
     filename_mask: 'articles-%s'   # без расширения: .xml/.xml.gz добавляется само
     suffix_width: 2                # общее число цифр: articles-00, articles-01, ...
-    offset: 0
-    limit: 20000
     starting_suffix: 0
     refresh_interval: '24h'        # перегенерировать не чаще раза в сутки
-    # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически
-    sql_data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'
-    sql_data_id: 'id'
-    sql_data_lastmod: 'lastmod'   # или 'NOW()' - использовать текущее время
-    url_location: 'articles/%s/'
-    url_priority: '0.5'
-    url_changefreq: 'daily'
+    url:
+      location: 'articles/%s/'
+      priority: '0.5'
+      changefreq: 'daily'
+    sql:
+      fetch_mode: 'auto'
+      offset: 0
+      limit: 20000
+      # ORDER BY обязателен для стабильной пагинации; LIMIT добавляется автоматически
+      data_request: 'SELECT id, lastmod FROM articles WHERE actual = 1 ORDER BY id'
+      data_id: 'id'
+      data_lastmod: 'lastmod'   # или 'NOW()' - использовать текущее время
 
   # --- актуальные (сегодняшние) статьи, частая ротация ---
   articles_today:
@@ -105,42 +108,48 @@ sections:
     radical: 'articles_today'
     filename_mask: 'articles-today-%s'
     suffix_width: 2
-    offset: 0
-    limit: 1000
     starting_suffix: 0
     refresh_interval: '10m'
-    sql_data_request: "SELECT id, lastmod FROM articles WHERE date_add >= CURDATE() ORDER BY id"
-    sql_data_id: 'id'
-    sql_data_lastmod: 'lastmod'
-    url_location: 'articles/%s/'
-    url_priority: '0.8'
-    url_changefreq: 'hourly'
+    url:
+      location: 'articles/%s/'
+      priority: '0.8'
+      changefreq: 'hourly'
+    sql:
+      fetch_mode: 'auto'
+      offset: 0
+      limit: 1000
+      data_request: "SELECT id, lastmod FROM articles WHERE date_add >= CURDATE() ORDER BY id"
+      data_id: 'id'
+      data_lastmod: 'lastmod'
 
   # --- данные из CSV-файла ---
   products:
     enabled: 1
     source: 'csv'
     radical: 'products'
-    filename: '$/data.products.csv'
-    csv_data_id: 'slug'
-    csv_data_lastmod: 'updated'
-    csv_data_changefreq: 'frequency'
-    csv_data_priority: 'weight'
-    csv_delimiter: ','
-    csv_enclosure: '"'
-    url_location: 'products/%s/'
-    url_priority: '0.5'
-    url_changefreq: 'weekly'
+    url:
+      location: 'products/%s/'
+      priority: '0.5'
+      changefreq: 'weekly'
+    csv:
+      path: '$/data.products.csv'
+      data_id: 'slug'
+      data_lastmod: 'updated'
+      data_changefreq: 'frequency'
+      data_priority: 'weight'
+      delimiter: ','
+      enclosure: '"'
 
   # --- данные из текстового файла ---
   countries:
     enabled: 1
     source: 'file'
     radical: 'countries'
-    filename: '$/data.countries.txt'   # '$' означает каталог файла конфигурации
     filename_mask: 'countries-%s'
     refresh_interval: '7d'
-    url_location: 'countries/%s/'
-    url_priority: '0.5'
-    url_changefreq: 'weekly'
-    lastmod: 'NOW()'
+    file:
+      path: '$/data.countries.txt'   # '$' означает каталог файла конфигурации
+    url:
+      location: 'countries/%s/'
+      priority: '0.5'
+      changefreq: 'weekly'

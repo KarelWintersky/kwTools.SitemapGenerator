@@ -15,12 +15,30 @@ final class CsvProviderTest extends TestCase
     {
         $dir = $this->createTempDir();
         file_put_contents($dir . '/pages.csv', $csv);
-        $section = Section::fromArray('pages', array_replace([
+        $config = [
             'source' => 'csv',
-            'filename' => 'pages.csv',
-            'url_location' => 'pages/%s/',
-            'csv_data_id' => 'slug',
-        ], $options));
+            'url' => ['location' => 'pages/%s/'],
+            'csv' => [
+                'path' => 'pages.csv',
+                'data_id' => 'slug',
+            ],
+        ];
+        foreach ($options as $key => $value) {
+            $key = (string)$key;
+            if (str_starts_with($key, 'csv_data_')) {
+                $config['csv']['data_' . substr($key, 9)] = $value;
+            } elseif ($key === 'csv_delimiter') {
+                $config['csv']['delimiter'] = $value;
+            } elseif ($key === 'csv_enclosure') {
+                $config['csv']['enclosure'] = $value;
+            } elseif (str_starts_with($key, 'url_')) {
+                $config['url'][substr($key, 4)] = $value;
+            } else {
+                $config[$key] = $value;
+            }
+        }
+
+        $section = Section::fromArray('pages', $config);
 
         return new CsvProvider($section, $dir);
     }

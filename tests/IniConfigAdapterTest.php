@@ -90,6 +90,8 @@ INI;
         self::assertSame('sqlite', $config->database->driver);
         self::assertSame('stream', $config->database->sqlFetchMode);
         self::assertCount(2, $config->sections);
+        self::assertSame('SELECT id, cdate FROM articles', $config->sections[0]->sql?->dataRequest);
+        self::assertSame('$/data.txt', $config->sections[1]->file?->path);
         self::assertNotEmpty($config->validationWarnings);
         self::assertStringContainsString('ORDER BY', $config->validationWarnings[0]);
     }

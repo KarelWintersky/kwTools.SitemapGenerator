@@ -32,10 +32,12 @@ final class ConfigRules
 
     public static function effectiveSqlFetchMode(Config $config, Section $section): string
     {
-        $mode = $section->sqlFetchMode
-            ?? ($config->database !== null
+        $mode = $section->sql !== null ? $section->sql->fetchMode : null;
+        if ($mode === null) {
+            $mode = $config->database !== null
                 ? $config->database->sqlFetchMode
-                : DatabaseSettings::DEFAULT_SQL_FETCH_MODE);
+                : DatabaseSettings::DEFAULT_SQL_FETCH_MODE;
+        }
         if ($mode !== 'auto') {
             return $mode;
         }
@@ -66,7 +68,12 @@ final class ConfigRules
 
     public static function resolveFileSourcePath(Section $section, string $configDir): string
     {
-        $filename = (string)($section->raw['filename'] ?? '');
+        $filename = '';
+        if ($section->file !== null) {
+            $filename = $section->file->path;
+        } elseif ($section->csv !== null) {
+            $filename = $section->csv->path;
+        }
 
         if (str_contains($filename, '$')) {
             return str_replace('$', $configDir, $filename);

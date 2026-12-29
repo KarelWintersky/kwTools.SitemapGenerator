@@ -21,9 +21,11 @@ final class CsvProvider implements DataProviderInterface
 
     public function yieldUrls(): Generator
     {
-        $raw = $this->section->raw;
-        $delimiter = (string)($raw['csv_delimiter'] ?? ',');
-        $enclosure = (string)($raw['csv_enclosure'] ?? '"');
+        $csv = $this->section->csv ?? throw new ConfigException(
+            "Section [{$this->section->name}]: missing 'csv' settings"
+        );
+        $delimiter = $csv->delimiter;
+        $enclosure = $csv->enclosure;
         $handle = SourceFile::open($this->section, $this->configDir);
 
         try {
@@ -80,7 +82,7 @@ final class CsvProvider implements DataProviderInterface
                     }
                     $changefreq = $changefreqCell;
                 } else {
-                    $changefreq = $this->section->urlChangefreq;
+                    $changefreq = $this->section->url->changefreq;
                 }
 
                 $priorityCell = isset($columns['priority']) ? trim((string)$row[$columns['priority']]) : '';
@@ -90,11 +92,11 @@ final class CsvProvider implements DataProviderInterface
                     }
                     $priority = (float)$priorityCell;
                 } else {
-                    $priority = $this->section->urlPriority;
+                    $priority = $this->section->url->priority;
                 }
 
                 yield [
-                    sprintf($this->section->urlLocation, $id),
+                    sprintf($this->section->url->location, $id),
                     $lastmod,
                     $id,
                     $changefreq,
@@ -116,13 +118,25 @@ final class CsvProvider implements DataProviderInterface
      */
     private function mapColumns(array $header): array
     {
+        $csv = $this->section->csv;
+        if ($csv === null) {
+            throw new ConfigException("Section [{$this->section->name}]: missing 'csv' settings");
+        }
+
+        $names = [
+            'id' => $csv->dataId,
+            'lastmod' => $csv->dataLastmod ?? '',
+            'changefreq' => $csv->dataChangefreq ?? '',
+            'priority' => $csv->dataPriority ?? '',
+        ];
+
         $columns = [];
-        foreach (['id', 'lastmod', 'changefreq', 'priority'] as $key) {
-            $name = trim((string)($this->section->raw['csv_data_' . $key] ?? ''));
+        foreach ($names as $key => $rawName) {
+            $name = trim($rawName);
             if ($name === '') {
                 if ($key === 'id') {
                     throw new ConfigException(
-                        "Section [{$this->section->name}]: missing 'csv_data_id'"
+                        "Section [{$this->section->name}]: missing 'csv.data_id'"
                     );
                 }
                 continue;
@@ -131,7 +145,7 @@ final class CsvProvider implements DataProviderInterface
             $matches = array_keys($header, $name, true);
             if (count($matches) !== 1) {
                 throw new ConfigException(
-                    "Section [{$this->section->name}]: expected exactly one CSV column '{$name}' for csv_data_{$key}"
+                    "Section [{$this->section->name}]: expected exactly one CSV column '{$name}' for csv.data_{$key}"
                 );
             }
             $columns[$key] = $matches[0];

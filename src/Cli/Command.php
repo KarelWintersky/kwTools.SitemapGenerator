@@ -288,8 +288,8 @@ final class Command
         );
 
         foreach ($config->sections as $section) {
-            if ($section->sqlFetchMode !== null) {
-                $mode = $section->sqlFetchMode;
+            if ($section->sql?->fetchMode !== null) {
+                $mode = $section->sql->fetchMode;
                 $modeSource = 'section';
             } elseif ($config->database !== null) {
                 $mode = $config->database->sqlFetchMode;
@@ -309,8 +309,8 @@ final class Command
                     $section->name,
                     $section->source,
                     $section->enabled ? '1' : '0',
-                    $section->offset ?? $global->offset,
-                    $section->limit ?? $global->limit,
+                    $section->sql !== null && $section->sql->offset !== null ? $section->sql->offset : $global->offset,
+                    $section->sql !== null && $section->sql->limit !== null ? $section->sql->limit : $global->limit,
                     $section->suffixWidth ?? $global->suffixWidth,
                     $section->startingSuffix ?? $global->startingSuffix,
                     ConfigRules::effectiveRefreshInterval($config, $section),

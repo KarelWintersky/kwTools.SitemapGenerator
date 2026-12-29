@@ -1,3 +1,14 @@
+kwsitemapgenerator (2.206.0) unstable; urgency=medium
+
+  * [!] UNSTABLE: иерархическая схема секций с DTO-блоками url/sql/csv/file/sleep
+  * [+] Config/Settings: SqlSettings, UrlSettings, CsvSettings, FileSettings, SleepSettings; Section использует DTO
+  * [*] offset/limit/sql_fetch_mode перенесены в sql.*; url_location/priority/changefreq → url.*; csv_data_*/filename → csv.*; filename → file.path; sleep_between_* → sleep.*
+  * [*] старые плоские ключи секций — жёсткая ошибка с подсказкой нового пути; неизвестные ключи — warning и игнорирование (в 3.0.0 станут ошибкой)
+  * [*] legacy INI-адаптер преобразует старые плоские INI-секции во вложенную схему
+  * [*] обновлены single_file whitelist, --example, README, примеры конфигов и тесты
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 29 Dec 2026 20:00:00 +0300
+
 kwsitemapgenerator (2.205.0) stable; urgency=medium
 
   * [*] ключ leading_zero переименован в suffix_width (общее число цифр номера файла, поведение паддинга сохранено)

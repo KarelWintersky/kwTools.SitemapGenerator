@@ -16,6 +16,35 @@ final class ConfigValidator
     private const MAX_URLS_PER_FILE = 50000;
     private const MAX_BYTES_PER_FILE = 52428800;
 
+    private const SECTION_TOP_KEYS = [
+        'enabled', 'source', 'radical', 'filename_mask', 'suffix_width', 'starting_suffix',
+        'refresh_interval', 'lastmod', 'use_gzip', 'sitemaps_storage', 'site_href', 'sitehref',
+        'url', 'sql', 'csv', 'file', 'sleep',
+    ];
+
+    private const SECTION_LEGACY_KEYS = [
+        'url_location' => 'url.location',
+        'url_priority' => 'url.priority',
+        'url_changefreq' => 'url.changefreq',
+        'sql_count_request' => 'sql.count_request',
+        'sql_count_value' => 'sql.count_value',
+        'sql_data_request' => 'sql.data_request',
+        'sql_data_id' => 'sql.data_id',
+        'sql_data_lastmod' => 'sql.data_lastmod',
+        'sql_fetch_mode' => 'sql.fetch_mode',
+        'offset' => 'sql.offset',
+        'limit' => 'sql.limit',
+        'csv_data_id' => 'csv.data_id',
+        'csv_data_lastmod' => 'csv.data_lastmod',
+        'csv_data_changefreq' => 'csv.data_changefreq',
+        'csv_data_priority' => 'csv.data_priority',
+        'csv_delimiter' => 'csv.delimiter',
+        'csv_enclosure' => 'csv.enclosure',
+        'filename' => 'file.path',
+        'sleep_between_sections' => 'sleep.between_sections',
+        'sleep_between_chunks' => 'sleep.between_chunks',
+    ];
+
     /** @var array<int, string> */
     private array $warnings = [];
 
@@ -319,50 +348,40 @@ final class ConfigValidator
      */
     private function validateSection(string $name, array $section, string $databaseFetchMode, string $driver): void
     {
-        if (isset($section['leading_zero'])) {
-            throw new ConfigException("Section '{$name}': option 'leading_zero' was renamed to 'suffix_width'");
+        $source = (string)($section['source'] ?? '');
+
+        foreach ($section as $key => $value) {
+            $key = (string)$key;
+            if ($key === 'leading_zero') {
+                throw new ConfigException("Section '{$name}': option 'leading_zero' was renamed to 'suffix_width'");
+            }
+            if ($key === 'csv_delimeter') {
+                throw new ConfigException(
+                    "Section '{$name}': option 'csv_delimeter' is not allowed (did you mean 'csv.delimiter'?)"
+                );
+            }
+            if (isset(self::SECTION_LEGACY_KEYS[$key])) {
+                $target = self::SECTION_LEGACY_KEYS[$key];
+                if ($key === 'filename') {
+                    $target = $source === Section::SOURCE_CSV ? 'csv.path' : 'file.path';
+                }
+                throw new ConfigException(
+                    "Section '{$name}': option '{$key}' is not allowed, use '{$target}'"
+                );
+            }
+            if (!in_array($key, self::SECTION_TOP_KEYS, true)) {
+                $this->warnings[] = "Section '{$name}': unknown option '{$key}' (ignored)";
+            }
         }
 
         if (!$this->isEnabled($section)) {
             return;
         }
 
-        $source = $section['source'] ?? null;
-
         if (!in_array($source, self::SOURCES, true)) {
             throw new ConfigException(
                 "Section '{$name}': invalid or missing 'source' (allowed: " . implode(', ', self::SOURCES) . ')'
             );
-        }
-
-        if ($source !== Section::SOURCE_ROOT) {
-            $urlLocation = $section['url_location'] ?? null;
-            if (!is_string($urlLocation) || trim($urlLocation) === '') {
-                throw new ConfigException("Section '{$name}': missing 'url_location'");
-            }
-            if (!str_contains($urlLocation, '%s')) {
-                throw new ConfigException("Section '{$name}': 'url_location' must contain '%s' placeholder");
-            }
-        }
-
-        if (isset($section['url_priority'])) {
-            if (!is_numeric($section['url_priority'])) {
-                throw new ConfigException("Section '{$name}': 'url_priority' must be numeric");
-            }
-            $priority = (float)$section['url_priority'];
-            if ($priority < 0 || $priority > 1) {
-                throw new ConfigException("Section '{$name}': 'url_priority' must be in range 0..1");
-            }
-        }
-
-        if (isset($section['url_changefreq'])) {
-            if (!is_string($section['url_changefreq'])
-                || !in_array($section['url_changefreq'], self::CHANGEFREQS, true)
-            ) {
-                throw new ConfigException(
-                    "Section '{$name}': invalid 'url_changefreq' (allowed: " . implode(', ', self::CHANGEFREQS) . ')'
-                );
-            }
         }
 
         if (isset($section['lastmod']) && !is_string($section['lastmod'])) {
@@ -387,16 +406,14 @@ final class ConfigValidator
             }
         }
 
-        if (isset($section['sql_fetch_mode'])) {
-            $this->validateSqlFetchMode($section['sql_fetch_mode'], "Section '{$name}'.sql_fetch_mode");
-        }
-
         $this->validateNumericOptions($section, "Section '{$name}'");
+        $this->validateUrlBlock($name, $section, $source);
+        $this->validateSleepBlock($name, $section);
 
         match ($source) {
             Section::SOURCE_SQL => $this->validateSqlSection($name, $section, $databaseFetchMode, $driver),
-            Section::SOURCE_FILE => $this->validateFileSection($name, $section),
             Section::SOURCE_CSV => $this->validateCsvSection($name, $section),
+            Section::SOURCE_FILE => $this->validateFileSection($name, $section),
             default => null,
         };
     }
@@ -404,38 +421,129 @@ final class ConfigValidator
     /**
      * @param array<string, mixed> $section
      */
-    private function validateSqlSection(string $name, array $section, string $databaseFetchMode, string $driver): void
+    private function validateUrlBlock(string $name, array $section, string $source): void
     {
-        foreach (['sql_data_request', 'sql_data_id', 'sql_data_lastmod'] as $key) {
-            if (!isset($section[$key]) || !is_string($section[$key]) || trim($section[$key]) === '') {
-                throw new ConfigException("Section '{$name}': missing '{$key}'");
+        if (isset($section['url']) && !is_array($section['url'])) {
+            throw new ConfigException("Section '{$name}': 'url' must be a mapping");
+        }
+        /** @var array<string, mixed> $url */
+        $url = is_array($section['url'] ?? null) ? $section['url'] : [];
+        $this->warnUnknownBlockKeys($name, 'url', $url, ['location', 'priority', 'changefreq']);
+
+        if ($source !== Section::SOURCE_ROOT) {
+            $location = $url['location'] ?? null;
+            if (!is_string($location) || trim($location) === '') {
+                throw new ConfigException("Section '{$name}': missing 'url.location'");
+            }
+            if (!str_contains($location, '%s')) {
+                throw new ConfigException("Section '{$name}': 'url.location' must contain '%s' placeholder");
+            }
+        } elseif (isset($url['location']) && !is_string($url['location'])) {
+            throw new ConfigException("Section '{$name}': 'url.location' must be a string");
+        }
+
+        if (isset($url['priority'])) {
+            if (!is_numeric($url['priority'])) {
+                throw new ConfigException("Section '{$name}': 'url.priority' must be numeric");
+            }
+            $priority = (float)$url['priority'];
+            if ($priority < 0 || $priority > 1) {
+                throw new ConfigException("Section '{$name}': 'url.priority' must be in range 0..1");
             }
         }
 
-        $mode = isset($section['sql_fetch_mode']) ? (string)$section['sql_fetch_mode'] : $databaseFetchMode;
+        if (isset($url['changefreq'])) {
+            if (!is_string($url['changefreq']) || !in_array($url['changefreq'], self::CHANGEFREQS, true)) {
+                throw new ConfigException(
+                    "Section '{$name}': invalid 'url.changefreq' (allowed: " . implode(', ', self::CHANGEFREQS) . ')'
+                );
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $section
+     */
+    private function validateSleepBlock(string $name, array $section): void
+    {
+        if (!isset($section['sleep'])) {
+            return;
+        }
+        if (!is_array($section['sleep'])) {
+            throw new ConfigException("Section '{$name}': 'sleep' must be a mapping");
+        }
+        /** @var array<string, mixed> $sleep */
+        $sleep = $section['sleep'];
+        $this->warnUnknownBlockKeys($name, 'sleep', $sleep, ['between_sections', 'between_chunks']);
+
+        foreach (['between_sections', 'between_chunks'] as $key) {
+            if (isset($sleep[$key])) {
+                $value = $this->intValue($sleep[$key], "Section '{$name}'.sleep.{$key}");
+                if ($value < 0) {
+                    throw new ConfigException("Section '{$name}': 'sleep.{$key}' must be >= 0, got {$value}");
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $section
+     */
+    private function validateSqlSection(string $name, array $section, string $databaseFetchMode, string $driver): void
+    {
+        if (!isset($section['sql']) || !is_array($section['sql'])) {
+            throw new ConfigException("Section '{$name}': missing 'sql' block");
+        }
+        /** @var array<string, mixed> $sql */
+        $sql = $section['sql'];
+        $this->warnUnknownBlockKeys($name, 'sql', $sql, [
+            'fetch_mode', 'offset', 'limit', 'count_request', 'count_value',
+            'data_request', 'data_id', 'data_lastmod',
+        ]);
+
+        if (isset($sql['fetch_mode'])) {
+            $this->validateSqlFetchMode($sql['fetch_mode'], "Section '{$name}'.sql.fetch_mode");
+        }
+
+        foreach (['offset', 'limit'] as $key) {
+            if (isset($sql[$key])) {
+                $value = $this->intValue($sql[$key], "Section '{$name}'.sql.{$key}");
+                if ($value < 0) {
+                    throw new ConfigException("Section '{$name}': 'sql.{$key}' must be >= 0, got {$value}");
+                }
+            }
+        }
+
+        foreach (['data_request', 'data_id', 'data_lastmod'] as $key) {
+            if (!isset($sql[$key]) || !is_string($sql[$key]) || trim($sql[$key]) === '') {
+                throw new ConfigException("Section '{$name}': missing 'sql.{$key}'");
+            }
+        }
+
+        $mode = isset($sql['fetch_mode']) ? (string)$sql['fetch_mode'] : $databaseFetchMode;
         if ($mode === 'auto') {
             $mode = $driver === 'pgsql' ? 'chunks' : 'stream';
         }
 
         if ($mode === 'chunks') {
-            foreach (['sql_count_request', 'sql_count_value'] as $key) {
-                if (!isset($section[$key]) || !is_string($section[$key]) || trim($section[$key]) === '') {
-                    throw new ConfigException("Section '{$name}': missing '{$key}' (required for sql_fetch_mode=chunks)");
+            foreach (['count_request', 'count_value'] as $key) {
+                if (!isset($sql[$key]) || !is_string($sql[$key]) || trim($sql[$key]) === '') {
+                    throw new ConfigException("Section '{$name}': missing 'sql.{$key}' (required for sql.fetch_mode=chunks)");
                 }
             }
 
-            if (!preg_match('/\border\s+by\b/i', $section['sql_data_request'])) {
+            if (!preg_match('/\border\s+by\b/i', $sql['data_request'])) {
                 throw new ConfigException(
-                    "Section '{$name}': 'sql_data_request' must contain an ORDER BY clause for stable pagination"
+                    "Section '{$name}': 'sql.data_request' must contain an ORDER BY clause for stable pagination"
                 );
             }
-        } elseif (!preg_match('/\border\s+by\b/i', $section['sql_data_request'])) {
-            $this->warnings[] = "Section '{$name}': 'sql_data_request' has no ORDER BY clause (allowed in stream mode, row order is not guaranteed)";
+        } elseif (!preg_match('/\border\s+by\b/i', $sql['data_request'])) {
+            $this->warnings[] = "Section '{$name}': 'sql.data_request' has no ORDER BY clause (allowed in stream mode, row order is not guaranteed)";
         }
 
-        if (preg_match('/\blimit\b/i', $section['sql_data_request'])) {
+        if (preg_match('/\blimit\b/i', $sql['data_request'])) {
             throw new ConfigException(
-                "Section '{$name}': 'sql_data_request' must not contain LIMIT (it is added automatically)"
+                "Section '{$name}': 'sql.data_request' must not contain LIMIT (it is added automatically)"
             );
         }
     }
@@ -454,8 +562,15 @@ final class ConfigValidator
      */
     private function validateFileSection(string $name, array $section): void
     {
-        if (!isset($section['filename']) || !is_string($section['filename']) || trim($section['filename']) === '') {
-            throw new ConfigException("Section '{$name}': missing 'filename'");
+        if (isset($section['file']) && !is_array($section['file'])) {
+            throw new ConfigException("Section '{$name}': 'file' must be a mapping");
+        }
+        /** @var array<string, mixed> $file */
+        $file = is_array($section['file'] ?? null) ? $section['file'] : [];
+        $this->warnUnknownBlockKeys($name, 'file', $file, ['path']);
+
+        if (!isset($file['path']) || !is_string($file['path']) || trim($file['path']) === '') {
+            throw new ConfigException("Section '{$name}': missing 'file.path'");
         }
     }
 
@@ -464,34 +579,56 @@ final class ConfigValidator
      */
     private function validateCsvSection(string $name, array $section): void
     {
-        $this->validateFileSection($name, $section);
-
-        if (isset($section['csv_delimeter'])) {
+        if (isset($section['csv']) && !is_array($section['csv'])) {
+            throw new ConfigException("Section '{$name}': 'csv' must be a mapping");
+        }
+        /** @var array<string, mixed> $csv */
+        $csv = is_array($section['csv'] ?? null) ? $section['csv'] : [];
+        if (array_key_exists('delimeter', $csv)) {
             throw new ConfigException(
-                "Section '{$name}': unknown option 'csv_delimeter' (did you mean 'csv_delimiter'?)"
+                "Section '{$name}': unknown option 'csv.delimeter' (did you mean 'csv.delimiter'?)"
             );
         }
+        $this->warnUnknownBlockKeys($name, 'csv', $csv, [
+            'path', 'data_id', 'data_lastmod', 'data_changefreq', 'data_priority', 'delimiter', 'enclosure',
+        ]);
 
-        if (!isset($section['csv_data_id']) || !is_string($section['csv_data_id']) || trim($section['csv_data_id']) === '') {
-            throw new ConfigException("Section '{$name}': missing 'csv_data_id'");
+        if (!isset($csv['path']) || !is_string($csv['path']) || trim($csv['path']) === '') {
+            throw new ConfigException("Section '{$name}': missing 'csv.path'");
+        }
+        if (!isset($csv['data_id']) || !is_string($csv['data_id']) || trim($csv['data_id']) === '') {
+            throw new ConfigException("Section '{$name}': missing 'csv.data_id'");
         }
 
-        foreach (['csv_data_lastmod', 'csv_data_changefreq', 'csv_data_priority'] as $key) {
-            if (isset($section[$key]) && !is_string($section[$key])) {
-                throw new ConfigException("Section '{$name}': '{$key}' must be a column name");
+        foreach (['data_lastmod', 'data_changefreq', 'data_priority'] as $key) {
+            if (isset($csv[$key]) && !is_string($csv[$key])) {
+                throw new ConfigException("Section '{$name}': 'csv.{$key}' must be a column name");
             }
         }
 
-        foreach (['csv_delimiter', 'csv_enclosure'] as $key) {
-            if (isset($section[$key]) && (!is_string($section[$key]) || strlen($section[$key]) !== 1)) {
-                throw new ConfigException("Section '{$name}': '{$key}' must be a single byte");
+        foreach (['delimiter', 'enclosure'] as $key) {
+            if (isset($csv[$key]) && (!is_string($csv[$key]) || strlen($csv[$key]) !== 1)) {
+                throw new ConfigException("Section '{$name}': 'csv.{$key}' must be a single byte");
             }
         }
 
-        $delimiter = $section['csv_delimiter'] ?? ',';
-        $enclosure = $section['csv_enclosure'] ?? '"';
+        $delimiter = $csv['delimiter'] ?? ',';
+        $enclosure = $csv['enclosure'] ?? '"';
         if ($delimiter === $enclosure) {
             throw new ConfigException("Section '{$name}': CSV delimiter and enclosure must differ");
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $block
+     * @param array<int, string>   $allowed
+     */
+    private function warnUnknownBlockKeys(string $name, string $blockName, array $block, array $allowed): void
+    {
+        foreach ($block as $key => $value) {
+            if (!in_array((string)$key, $allowed, true)) {
+                $this->warnings[] = "Section '{$name}': unknown option '{$blockName}.{$key}' (ignored)";
+            }
         }
     }
 
