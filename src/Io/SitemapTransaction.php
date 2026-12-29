@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arris\SitemapGenerator\Io;
 
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
+use Arris\SitemapGenerator\Io\TemporaryDirectory\TemporaryDirectory;
 
 /**
  * Транзакционная запись файлов sitemap-набора.

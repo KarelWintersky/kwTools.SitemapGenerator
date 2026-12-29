@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Arris\SitemapGenerator\Tests;
 
-use Arris\SitemapGenerator\Io\InvalidDirectoryNameException;
-use Arris\SitemapGenerator\Io\TemporaryDirectory;
+use Arris\SitemapGenerator\Io\TemporaryDirectory\InvalidDirectoryNameException;
+use Arris\SitemapGenerator\Io\TemporaryDirectory\TemporaryDirectory;
 
 final class TemporaryDirectoryTest extends TestCase
 {

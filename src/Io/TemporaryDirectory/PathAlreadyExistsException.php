@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Arris\SitemapGenerator\Io;
+namespace Arris\SitemapGenerator\Io\TemporaryDirectory;
 
 final class PathAlreadyExistsException extends \Exception
 {

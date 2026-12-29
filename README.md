@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.210.0 UNSTABLE
+Version 2.210.1 UNSTABLE
 
 # Установка
 
@@ -439,7 +439,7 @@ State-файл (JSON, атомарная запись, версия 2) хран�
 
 # Сторонний код
 
-`src/Io/TemporaryDirectory.php` (и исключения `src/Io/*Exception.php`) портированы из [spatie/temporary-directory](https://github.com/spatie/temporary-directory), лицензия MIT, copyright Spatie. Используются для создания staging-каталогов при транзакционной записи; оригинальный репозиторий и текст лицензии доступны по ссылке.
+`src/Io/TemporaryDirectory/` (`TemporaryDirectory.php` и исключения пакета) портированы из [spatie/temporary-directory](https://github.com/spatie/temporary-directory), лицензия MIT, copyright Spatie. Используются для создания staging-каталогов при транзакционной записи; оригинальный репозиторий и текст лицензии доступны по ссылке.
 
 # Лицензия
 
