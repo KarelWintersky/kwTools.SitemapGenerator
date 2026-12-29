@@ -6,7 +6,7 @@ namespace Arris\SitemapGenerator;
 
 final class Version
 {
-    public const VERSION = '2.300.0';
+    public const VERSION = '2.300.1';
 
     public const NAME = 'KW Sitemap Generator';
 
