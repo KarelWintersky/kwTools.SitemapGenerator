@@ -11,6 +11,7 @@ use Arris\SitemapGenerator\Config\Section;
 use Arris\SitemapGenerator\Database\ConnectionFactory;
 use Arris\SitemapGenerator\Exception\ConfigException;
 use Arris\SitemapGenerator\Exception\SitemapGeneratorException;
+use Arris\SitemapGenerator\Io\AtomicFile;
 use Arris\SitemapGenerator\Io\SitemapTransaction;
 use Arris\SitemapGenerator\Feature\SingleFileGenerator;
 use Arris\SitemapGenerator\Output\Messenger;
@@ -488,22 +489,47 @@ final class Generator
      */
     private function acquireLock()
     {
-        $lockPath = rtrim(sys_get_temp_dir(), '/\\')
-            . '/sitemapgenerator-' . md5($this->config->global->output->indexFile) . '.lock';
+        $lockPath = $this->resolveLockPath();
 
         $handle = @fopen($lockPath, 'c');
         if ($handle === false) {
             throw new SitemapGeneratorException("Cannot open lock file: {$lockPath}");
         }
 
+        // Lock-файл может быть создан вручную от root; делаем его доступным на запись другим пользователям.
+        @chmod($lockPath, 0666);
+
         if (!flock($handle, LOCK_EX | LOCK_NB)) {
             fclose($handle);
             throw new SitemapGeneratorException(
-                'Another sitemap generator process is already running for this configuration.'
+                "Another sitemap generator process is already running for this configuration (lock: {$lockPath})."
             );
         }
 
         return $handle;
+    }
+
+    private function resolveLockPath(): string
+    {
+        $indexPath = $this->resolveMainindexPath();
+        $directory = dirname($indexPath);
+        if ($directory === '') {
+            $directory = '.';
+        }
+
+        AtomicFile::ensureDirectory($directory);
+        $realDirectory = realpath($directory);
+        if ($realDirectory === false) {
+            $realDirectory = $directory;
+        }
+
+        $absoluteIndexPath = $realDirectory . DIRECTORY_SEPARATOR . basename($indexPath);
+
+        return $realDirectory
+            . DIRECTORY_SEPARATOR
+            . '.sitemapgenerator-'
+            . md5($absoluteIndexPath)
+            . '.lock';
     }
 
     /**

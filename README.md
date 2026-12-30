@@ -2,7 +2,7 @@
 
 Генератор sitemap`ов для произвольного сайта.
 
-Version 2.301.2
+Version 2.302.0
 
 # Установка
 
@@ -75,6 +75,8 @@ sitemapgenerator --config /path/to/my_sitemap.yaml
 - `--example` — напечатать в stdout полную YAML-схему конфига с комментариями и значениями по умолчанию (не требует `--config`; удобно использовать как `sitemapgenerator --example > config.yaml`).
 - `--help` — справка.
 - `--verbose` — вывод прогресса на экран (перекрывает `global.verbose`, но не включает запись лога в файл).
+
+Одновременный запуск генератора для одного и того же `output.index_file` блокируется lock-файлом `.sitemapgenerator-<hash>.lock` в каталоге индекса (хеш считается по абсолютному пути индекса). Разные сайты с одинаковым `index_file: '$sitemap.xml'`, но разными `output.directory`, друг другу не мешают.
 
 Без `--config` (и без `--help`) выводится заголовок, ошибка `Missing required option: --config` и полная справка по опциям; код возврата 2.
 

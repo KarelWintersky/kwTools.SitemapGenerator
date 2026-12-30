@@ -676,6 +676,64 @@ YAML;
         self::assertSame([], $this->stagingEntries($dir));
     }
 
+    public function testLockUsesAbsoluteIndexPathAndAllowsOtherSites(): void
+    {
+        $dirA = $this->createTempDir();
+        $dirB = $this->createTempDir();
+        $configA = $this->writeConfig($dirA, "alpha\n");
+        $configB = $this->writeConfig($dirB, "beta\n");
+        $outA = $dirA . '/out';
+        $outB = $dirB . '/out';
+
+        (new Generator(ConfigLoader::load($configA), $this->quietMessenger()))->generate();
+        self::assertFileExists($outA . '/sitemap.xml');
+
+        $expectedLockA = $outA . '/.sitemapgenerator-' . md5((string)realpath($outA) . '/sitemap.xml') . '.lock';
+        self::assertFileExists($expectedLockA);
+        self::assertSame(0666, fileperms($expectedLockA) & 0777);
+
+        $handle = fopen($expectedLockA, 'c');
+        self::assertNotFalse($handle);
+        self::assertTrue(flock($handle, LOCK_EX | LOCK_NB));
+
+        try {
+            // Тот же сайт (тот же абсолютный индекс) заблокирован
+            try {
+                (new Generator(ConfigLoader::load($configA), $this->quietMessenger()))->generate();
+                self::fail('Expected lock exception for the same site');
+            } catch (SitemapGeneratorException $e) {
+                self::assertStringContainsString('Another sitemap generator process is already running', $e->getMessage());
+            }
+
+            // Другой сайт с тем же сырым index_file '$sitemap.xml' не блокируется
+            (new Generator(ConfigLoader::load($configB), $this->quietMessenger()))->generate();
+            self::assertFileExists($outB . '/sitemap.xml');
+            self::assertFileExists($outB . '/.sitemapgenerator-' . md5((string)realpath($outB) . '/sitemap.xml') . '.lock');
+            self::assertNotSame($expectedLockA, $outB . '/.sitemapgenerator-' . md5((string)realpath($outB) . '/sitemap.xml') . '.lock');
+
+            // Другой конфиг, указывающий на тот же абсолютный индекс, тоже заблокирован
+            $configTextB = str_replace(
+                "index_file: '\$sitemap.xml'",
+                "index_file: '{$outA}/sitemap.xml'",
+                (string)file_get_contents($configB)
+            );
+            $configPathC = $dirB . '/config-absolute.yaml';
+            file_put_contents($configPathC, $configTextB);
+            try {
+                (new Generator(ConfigLoader::load($configPathC), $this->quietMessenger()))->generate();
+                self::fail('Expected lock exception for the same absolute index');
+            } catch (SitemapGeneratorException $e) {
+                self::assertStringContainsString('Another sitemap generator process is already running', $e->getMessage());
+            }
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+
+        (new Generator(ConfigLoader::load($configA), $this->quietMessenger()))->generate();
+        self::assertFileExists($outA . '/sitemap.xml');
+    }
+
     private function writeTransactionalCsvConfig(string $dir, string $transactional = 'full'): string
     {
         $config = <<<YAML
