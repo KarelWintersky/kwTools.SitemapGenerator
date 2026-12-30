@@ -206,8 +206,9 @@ final class Generator
 
                 if ($needIndexWrite) {
                     if ($indexOfSitemapFiles === []) {
-                        $this->messenger->warning('No sitemap URLs generated; sitemap index is left unchanged.');
-                    } elseif ($transaction !== null) {
+                        $this->messenger->warning('No sitemap URLs generated; writing empty sitemap index.');
+                    }
+                    if ($transaction !== null) {
                         $stagedIndex = $transaction->stagedPathFor($mainIndexPath);
                         $this->writeSitemapIndex($indexOfSitemapFiles, $stagedIndex);
                         $transaction->registerWrite($mainIndexPath, $stagedIndex);

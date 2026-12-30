@@ -175,7 +175,7 @@ final class SingleFileGeneratorTest extends TestCase
         }
     }
 
-    public function testEmptyResultDoesNotOverwriteOldIndex(): void
+    public function testEmptyResultWritesEmptyUrlset(): void
     {
         $dir = $this->createTempDir();
         file_put_contents($dir . '/pages.txt', '');
@@ -191,6 +191,11 @@ final class SingleFileGeneratorTest extends TestCase
 
         (new Generator(ConfigLoader::load($configPath), $this->quietMessenger()))->generate();
 
-        self::assertSame('OLD-INDEX', (string)file_get_contents($dir . '/out/sitemap.xml'));
+        $contents = (string)file_get_contents($dir . '/out/sitemap.xml');
+        self::assertStringNotContainsString('OLD-INDEX', $contents);
+        $dom = new DOMDocument();
+        self::assertTrue($dom->loadXML($contents));
+        self::assertSame('urlset', $dom->documentElement?->localName);
+        self::assertSame(0, $dom->getElementsByTagName('url')->length);
     }
 }

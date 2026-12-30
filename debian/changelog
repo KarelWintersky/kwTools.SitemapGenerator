@@ -1,3 +1,10 @@
+kwsitemapgenerator (2.301.2) stable; urgency=medium
+
+  * [*] пустой результат (0 URL) больше не оставляет старый индекс: multi-file пишет пустой валидный sitemapindex, single_file — пустой urlset; старые файлы удаляются, state обновляется, exit 0
+  * [*] README: описано поведение при 0 URL; добавлены тесты для обычного и transactional full режимов
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Thu, 31 Dec 2026 02:00:00 +0300
+
 kwsitemapgenerator (2.301.1) stable; urgency=medium
 
   * [*] Generator: --sections и --force-section теперь требуют включённого state (global.state_file или refresh_interval > 0) — иначе ошибка, чтобы не потерять невыбранные секции в индексе

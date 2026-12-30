@@ -621,6 +621,61 @@ YAML;
         self::assertStringNotContainsString('<priority>', $xml);
     }
 
+    public function testEmptyResultWritesEmptyIndexAndRemovesStaleFiles(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeRotationConfig($dir);
+        $out = $dir . '/out';
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        self::assertFileExists($out . '/pages-1.xml');
+        $dom = new DOMDocument();
+        self::assertTrue($dom->load($out . '/sitemap.xml'));
+        self::assertSame(1, $dom->getElementsByTagName('sitemap')->length);
+
+        file_put_contents($dir . '/pages.txt', '');
+        (new Generator(ConfigLoader::load($configPath), $this->quietMessenger(), null, true))->generate();
+
+        self::assertFileDoesNotExist($out . '/pages-1.xml');
+        $index = new DOMDocument();
+        self::assertTrue($index->load($out . '/sitemap.xml'));
+        self::assertSame('sitemapindex', $index->documentElement?->localName);
+        self::assertSame(0, $index->getElementsByTagName('sitemap')->length);
+        self::assertSame(0, $index->getElementsByTagName('loc')->length);
+
+        $state = (new StateStore($configPath . '.state.json'))->load();
+        self::assertSame(SectionState::STATUS_OK, $state->sections['pages']->status);
+        self::assertSame(0, $state->sections['pages']->urlsTotal);
+        self::assertSame([], $state->sections['pages']->fileNames());
+    }
+
+    public function testEmptyResultWithTransactionalFullWritesEmptyIndex(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeRotationConfig($dir);
+        $configText = str_replace(
+            "  refresh_interval: '24h'\n",
+            "  refresh_interval: '24h'\n  transactional: 'full'\n",
+            (string)file_get_contents($configPath)
+        );
+        file_put_contents($configPath, $configText);
+        $out = $dir . '/out';
+
+        (new Generator(ConfigLoader::load($configPath), new Messenger(false)))->generate();
+        self::assertFileExists($out . '/pages-1.xml');
+
+        file_put_contents($dir . '/pages.txt', '');
+        (new Generator(ConfigLoader::load($configPath), $this->quietMessenger(), null, true))->generate();
+
+        self::assertFileDoesNotExist($out . '/pages-1.xml');
+        $index = new DOMDocument();
+        self::assertTrue($index->load($out . '/sitemap.xml'));
+        self::assertSame('sitemapindex', $index->documentElement?->localName);
+        self::assertSame(0, $index->getElementsByTagName('sitemap')->length);
+        self::assertSame([], $this->stagingEntries($out));
+        self::assertSame([], $this->stagingEntries($dir));
+    }
+
     private function writeTransactionalCsvConfig(string $dir, string $transactional = 'full'): string
     {
         $config = <<<YAML

@@ -90,11 +90,11 @@ final class SingleFileGenerator
             }
 
             if ($total === 0) {
-                $this->messenger->warning('No sitemap URLs generated; sitemap index is left unchanged.');
-            } else {
-                $saver->stop();
-                $this->messenger->info("+ Generated single-file sitemap ({$total} URLs) to {$outputPath}.");
+                $this->messenger->warning('No sitemap URLs generated; writing empty single-file sitemap.');
+                $saver->start();
             }
+            $saver->stop();
+            $this->messenger->info("+ Generated single-file sitemap ({$total} URLs) to {$outputPath}.");
 
             $this->messenger->info("<strong>Finished.</strong>");
             $this->messenger->info('Total spent time:  <strong>' . round(microtime(true) - $startTime, 2) . '</strong> seconds.');
