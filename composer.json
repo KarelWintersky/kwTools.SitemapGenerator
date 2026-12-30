@@ -3,7 +3,7 @@
     "description": "Arris Sitemap Generator - configurable XML sitemaps generator",
     "type": "project",
     "license": "MIT",
-    "version": "2.300.1",
+    "version": "2.301.0",
     "authors": [
         {
             "name": "Karel Wintersky",
@@ -52,5 +52,12 @@
         "test": "phpunit",
         "phpstan": "phpstan analyse --no-progress --memory-limit=512M",
         "lint": "find src bin tests -name '*.php' -print0 | xargs -0 -n1 php -l"
-    }
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://satisfactor.wintersky.ru"
+        },
+        { "packagist.org": false }
+    ]
 }

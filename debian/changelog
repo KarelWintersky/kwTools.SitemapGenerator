@@ -1,3 +1,13 @@
+kwsitemapgenerator (2.301.0) stable; urgency=medium
+
+  * [*] build_phar.sh: vendor больше не копируется с хоста — production-зависимости ставятся внутри Docker по composer.lock (или резолвятся заново, если lock отсутствует)
+  * [*] build_phar.sh: builder-образ на базе composer:2.7 (PHP 8.3 + composer/unzip/zip), composer install с --ignore-platform-reqs и прогрессом без --no-interaction
+  * [*] build_phar.sh: запуск контейнеров с UID/GID хоста (--user, HOME=/tmp, COMPOSER_HOME=/tmp/composer) — без root-owned файлов; проект не монтируется, vendor/composer.lock не изменяются
+  * [*] build_phar.sh: если образа нет — собирается с нуля (базовый composer:2.7 скачивается автоматически)
+  * [*] composer.json/composer.lock: зафиксирован репозиторий Satisfactor
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Thu, 31 Dec 2026 00:30:00 +0300
+
 kwsitemapgenerator (2.300.1) stable; urgency=medium
 
   * [*] debian/rules: override_dh_auto_test — пропуск make test при сборке пакета (dev-зависимости не установлены в build environment)

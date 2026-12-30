@@ -4,13 +4,21 @@ set -e
 echo "Building Sitemap Generator PHAR..."
 echo "Note: builder runs on PHP 8.3, target runtime is PHP 8.2+."
 
-PROJECT_DIR="$(pwd)"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sitemapgenerator-build.XXXXXX")"
 BOX_CONTEXT="$(mktemp -d "${TMPDIR:-/tmp}/sitemapgenerator-box.XXXXXX")"
 trap 'rm -rf "$BUILD_DIR" "$BOX_CONTEXT"' EXIT
 
-# 1. Собираем чистый build-контекст: исходники и composer-файлы.
-cp -a bin src composer.json composer.lock build_phar.json "$BUILD_DIR"/
+HOST_UID="$(id -u)"
+HOST_GID="$(id -g)"
+
+# 1. Собираем чистый build-контекст: исходники и composer-файлы (без vendor с хоста).
+cp -a bin src composer.json build_phar.json "$BUILD_DIR"/
+if [ -f composer.lock ]; then
+    cp -a composer.lock "$BUILD_DIR"/
+else
+    echo "Warning: composer.lock not found; dependencies will be resolved fresh in build context."
+fi
 
 # 2. Готовим box-компилятор (локальный build_phar.phar или скачиваем при отсутствии).
 if [ -f "build_phar.phar" ]; then
@@ -22,28 +30,10 @@ else
         -o "$BOX_CONTEXT/build_phar.phar"
 fi
 
-# 3. Зависимости готовим на хосте, а не внутри Docker:
-#    в контейнере не нужны apt-get/git/curl, сборка не зависит от Debian-репозиториев.
-if [ -d vendor ] && [ -f vendor/autoload.php ]; then
-    echo "   Using existing vendor directory..."
-    cp -a vendor "$BUILD_DIR/vendor"
-elif command -v composer >/dev/null 2>&1; then
-    echo "   Installing production dependencies with host composer..."
-    (cd "$BUILD_DIR" && composer install \
-        --no-dev --optimize-autoloader --classmap-authoritative \
-        --no-interaction --ignore-platform-reqs)
-else
-    echo "Error: vendor/ not found and composer is not installed. Run: composer install" >&2
-    exit 1
-fi
-
-# 4. Собираем минимальный builder-образ: PHP 8.3 + composer из официального образа
-#    (COPY --from, без apt-get). Только после этого компилируем PHAR.
+# 3. Собираем builder-образ: composer:2.7 (PHP 8.3 + composer + unzip/zip/xmlwriter/zlib).
+#    Если образа или базового composer:2.7 нет — Docker соберёт/скачает их с нуля.
 cat > "$BOX_CONTEXT/Dockerfile" <<'DOCKERFILE'
-FROM composer:latest AS composer_bin
-
-FROM php:8.3-cli
-COPY --from=composer_bin /usr/bin/composer /usr/local/bin/composer
+FROM composer:2.7
 COPY build_phar.phar /usr/local/bin/build_phar
 RUN chmod +x /usr/local/bin/build_phar
 WORKDIR /app
@@ -53,14 +43,34 @@ echo "Building builder image..."
 docker build -f "$BOX_CONTEXT/Dockerfile" -t sitemapgenerator-builder "$BOX_CONTEXT"
 rm -rf "$BOX_CONTEXT"
 
-echo "Running build..."
+# 4. Ставим production-зависимости внутри контейнера по composer.lock.
+#    Запуск от UID/GID хоста, чтобы vendor и результат во временном каталоге не были root-owned.
+echo "Installing production dependencies inside builder container..."
 docker run --rm \
+    --user "${HOST_UID}:${HOST_GID}" \
+    -e HOME=/tmp \
+    -e COMPOSER_HOME=/tmp/composer \
     -v "$BUILD_DIR":/app \
     -w /app \
     sitemapgenerator-builder \
-    sh -c "build_phar compile --config build_phar.json"
+    composer install \
+        --no-dev \
+        --optimize-autoloader \
+        --classmap-authoritative \
+        --ignore-platform-reqs \
+        --prefer-dist
 
-# 5. Возвращаем готовый PHAR в проект и проверяем.
+# 5. Компилируем PHAR.
+echo "Running build..."
+docker run --rm \
+    --user "${HOST_UID}:${HOST_GID}" \
+    -e HOME=/tmp \
+    -v "$BUILD_DIR":/app \
+    -w /app \
+    sitemapgenerator-builder \
+    build_phar compile --config build_phar.json
+
+# 6. Возвращаем готовый PHAR в проект и проверяем.
 if [ -f "$BUILD_DIR/sitemapgenerator.phar" ]; then
     cp "$BUILD_DIR/sitemapgenerator.phar" "$PROJECT_DIR/sitemapgenerator.phar"
     chmod 0755 "$PROJECT_DIR/sitemapgenerator.phar"
