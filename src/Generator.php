@@ -61,6 +61,15 @@ final class Generator
                 return;
             }
 
+            if (($this->sectionsFilter !== null || $this->forceSections !== null)
+                && !ConfigRules::isStateEnabled($this->config)
+            ) {
+                throw new SitemapGeneratorException(
+                    '--sections and --force-section require state to be enabled '
+                    . '(set global.state_file or refresh_interval > 0)'
+                );
+            }
+
             $startTime = microtime(true);
 
             $this->messenger->info("<strong>Generating sitemap</strong>");

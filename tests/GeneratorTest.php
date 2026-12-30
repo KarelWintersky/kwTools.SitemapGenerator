@@ -141,6 +141,12 @@ YAML;
     {
         $dir = $this->createTempDir();
         $configPath = $this->writeConfig($dir, "alpha\n");
+        $configText = str_replace(
+            "global:\n  href: 'http://example.test/'\n",
+            "global:\n  href: 'http://example.test/'\n  state_file: '{$dir}/state.json'\n",
+            (string)file_get_contents($configPath)
+        );
+        file_put_contents($configPath, $configText);
         $out = $dir . '/out';
         mkdir($out, 0775, true);
         file_put_contents($out . '/sitemap.xml', 'existing-index');
@@ -149,6 +155,27 @@ YAML;
         (new Generator($config, $this->quietMessenger(), ['nonexistent']))->generate();
 
         self::assertSame('existing-index', file_get_contents($out . '/sitemap.xml'));
+    }
+
+    public function testSectionFiltersRequireEnabledState(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeConfig($dir, "alpha\n");
+        $config = ConfigLoader::load($configPath);
+
+        try {
+            (new Generator($config, $this->quietMessenger(), ['pages']))->generate();
+            self::fail('Expected SitemapGeneratorException for --sections without state');
+        } catch (SitemapGeneratorException $e) {
+            self::assertStringContainsString('--sections and --force-section require state', $e->getMessage());
+        }
+
+        try {
+            (new Generator($config, $this->quietMessenger(), null, false, ['pages']))->generate();
+            self::fail('Expected SitemapGeneratorException for --force-section without state');
+        } catch (SitemapGeneratorException $e) {
+            self::assertStringContainsString('--sections and --force-section require state', $e->getMessage());
+        }
     }
 
     public function testExplicitStateFileIsCreatedEvenWithoutRotation(): void

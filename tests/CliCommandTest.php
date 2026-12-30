@@ -269,6 +269,29 @@ final class CliCommandTest extends TestCase
         self::assertStringContainsString('Config OK:', $output);
     }
 
+    public function testSectionFiltersWithoutStateAreRejected(): void
+    {
+        $dir = $this->createTempDir();
+        $configPath = $this->writeConfig($dir);
+        $configArg = '--config=' . escapeshellarg($configPath);
+
+        foreach ([' --sections=pages', ' --force-section=pages'] as $option) {
+            [$code, $output] = $this->runCli($configArg . $option);
+            self::assertSame(1, $code);
+            self::assertStringContainsString(
+                '--sections and --force-section require state to be enabled',
+                $output
+            );
+        }
+
+        // С явным state_file фильтр секций работает
+        $config = Yaml::parseFile($configPath);
+        $config['global']['state_file'] = $dir . '/state.json';
+        file_put_contents($configPath, Yaml::dump($config, 10));
+        [$code] = $this->runCli($configArg . ' --sections=pages');
+        self::assertSame(0, $code);
+    }
+
     public function testVersionFullReflectsStableFlag(): void
     {
         self::assertSame(
