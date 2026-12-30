@@ -9,8 +9,23 @@ BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sitemapgenerator-build.XXXXXX")"
 BOX_CONTEXT="$(mktemp -d "${TMPDIR:-/tmp}/sitemapgenerator-box.XXXXXX")"
 trap 'rm -rf "$BUILD_DIR" "$BOX_CONTEXT"' EXIT
 
-HOST_UID="$(id -u)"
-HOST_GID="$(id -g)"
+read_real_ids() {
+    if [ -r /proc/self/status ]; then
+        local uid gid
+        uid="$(awk '/^Uid:/ {print $2}' /proc/self/status)"
+        gid="$(awk '/^Gid:/ {print $2}' /proc/self/status)"
+        if [ -n "$uid" ] && [ -n "$gid" ]; then
+            HOST_UID="$uid"
+            HOST_GID="$gid"
+            return
+        fi
+    fi
+    HOST_UID="$(id -u)"
+    HOST_GID="$(id -g)"
+}
+
+# Под fakeroot (dpkg-buildpackage) id -u возвращает 0, поэтому берём реальные UID/GID из /proc.
+read_real_ids
 
 # 1. Собираем чистый build-контекст: исходники и composer-файлы (без vendor с хоста).
 cp -a bin src composer.json build_phar.json "$BUILD_DIR"/
